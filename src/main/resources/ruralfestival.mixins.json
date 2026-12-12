@@ -1,0 +1,19 @@
+{
+	"required": true,
+	"package": "com.medero.rural.festival.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"client.BiomeColorMixin",
+		"BiomeWeatherMixin",
+		"client.BiomeVisualWeatherMixin",
+		"SnowAndIceMeltMixin",
+		"FarmlandBlockMixin"
+//		"client.WeatherRenderingMixin"//
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

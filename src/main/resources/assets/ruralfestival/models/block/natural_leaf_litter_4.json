@@ -1,0 +1,4 @@
+{
+  "parent": "minecraft:block/leaf_litter_4",
+  "render_type": "minecraft:cutout_mipped"
+}
