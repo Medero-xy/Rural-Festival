@@ -34,7 +34,7 @@ public class RuralFestivalClient implements ClientModInitializer {
         // =========================================================
         // A LINHA MÁGICA DA TRANSPARÊNCIA (Que estava faltando)
         // =========================================================
-        BlockRenderLayerMap.putBlock(RuralBlocks.NATURAL_LEAF_LITTER, BlockRenderLayer.CUTOUT_MIPPED);
+        BlockRenderLayerMap.putBlock(RuralBlocks.NATURAL_LEAF_LITTER, BlockRenderLayer.CUTOUT);
 
         ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(new SeasonColormapLoader());
 

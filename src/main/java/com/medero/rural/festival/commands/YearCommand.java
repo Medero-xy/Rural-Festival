@@ -25,7 +25,7 @@ public class YearCommand {
                     })
                     // Subcomando: /year set <valor> (Apenas OP nível 2)
                     .then(CommandManager.literal("set")
-                            .requires(source -> source.hasPermissionLevel(2))
+                            .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                             // Definimos o mínimo como 1. O Ano 1 é o início do mundo (Tempo 0 do Minecraft).
                             .then(CommandManager.argument("value", IntegerArgumentType.integer(1))
                                     .executes(context -> {

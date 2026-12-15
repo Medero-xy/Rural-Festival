@@ -30,7 +30,7 @@ public class SeasonCommand {
             for (Season season : Season.values()) {
                 seasonCmd.then(CommandManager.literal(season.name().toLowerCase())
                         // REQUISITO: Apenas Nível 2 (OP) pode alterar a estação
-                        .requires(source -> source.hasPermissionLevel(2))
+                        .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
 
                         // Executa se não passar o dia (assume dia 1)
                         .executes(context -> executeSeasonChange(context.getSource(), season, 1))

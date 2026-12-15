@@ -23,7 +23,7 @@ public class FarmlandBlockMixin {
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (world instanceof ServerWorld serverWorld
-                && serverWorld.getGameRules().getBoolean(RuralFestival.RURAL_WATERING_ONLY)) {
+                && serverWorld.getGameRules().getValue(RuralFestival.RURAL_WATERING_ONLY)) {
             cir.setReturnValue(false);
         }
     }
@@ -36,7 +36,7 @@ public class FarmlandBlockMixin {
             net.minecraft.util.math.random.Random random,
             CallbackInfo ci
     ) {
-        if (!world.getGameRules().getBoolean(RuralFestival.RURAL_WATERING_ONLY)) {
+        if (!world.getGameRules().getValue(RuralFestival.RURAL_WATERING_ONLY)) {
             return;
         }
 
