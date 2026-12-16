@@ -2,20 +2,20 @@ package com.medero.rural.festival.crop;
 
 import com.medero.rural.festival.crop.CropDefinition;
 import com.medero.rural.festival.crop.DailyGrowableCrop;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.CropBlock;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.state.StateManager;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
 
 public abstract class DailyCropBlock extends CropBlock implements DailyGrowableCrop {
 
     private final CropDefinition cropDefinition;
 
-    public DailyCropBlock(Settings settings, CropDefinition cropDefinition) {
+    public DailyCropBlock(Properties settings, CropDefinition cropDefinition) {
         super(settings);
         this.cropDefinition = cropDefinition;
-        this.setDefaultState(this.stateManager.getDefaultState().with(AGE, 0));
+        this.registerDefaultState(this.stateDefinition.any().setValue(AGE, 0));
     }
 
     @Override
@@ -24,14 +24,14 @@ public abstract class DailyCropBlock extends CropBlock implements DailyGrowableC
     }
 
     @Override
-    public boolean canGrowToday(ServerWorld world, BlockPos pos, BlockState state) {
-        if (isMature(state)) {
+    public boolean canGrowToday(ServerLevel world, BlockPos pos, BlockState state) {
+        if (isMaxAge(state)) {
             return false;
         }
 
-        BlockState soilState = world.getBlockState(pos.down());
-        return soilState.contains(net.minecraft.block.FarmlandBlock.MOISTURE)
-                && soilState.get(net.minecraft.block.FarmlandBlock.MOISTURE) > 0;
+        BlockState soilState = world.getBlockState(pos.below());
+        return soilState.hasProperty(net.minecraft.world.level.block.FarmBlock.MOISTURE)
+                && soilState.getValue(net.minecraft.world.level.block.FarmBlock.MOISTURE) > 0;
     }
 
     @Override
@@ -43,11 +43,11 @@ public abstract class DailyCropBlock extends CropBlock implements DailyGrowableC
             return state;
         }
 
-        return withAge(currentAge + 1);
+        return getStateForAge(currentAge + 1);
     }
 
     @Override
-    public void randomTick(BlockState state, ServerWorld world, BlockPos pos, net.minecraft.util.math.random.Random random) {
+    public void randomTick(BlockState state, ServerLevel world, BlockPos pos, net.minecraft.util.RandomSource random) {
     }
 
     @Override
@@ -56,7 +56,7 @@ public abstract class DailyCropBlock extends CropBlock implements DailyGrowableC
     }
 
     @Override
-    protected void appendProperties(StateManager.Builder<net.minecraft.block.Block, BlockState> builder) {
+    protected void createBlockStateDefinition(StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) {
         builder.add(AGE);
     }
 }

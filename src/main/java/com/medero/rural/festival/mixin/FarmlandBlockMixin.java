@@ -1,29 +1,28 @@
 package com.medero.rural.festival.mixin;
 
 import com.medero.rural.festival.RuralFestival;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.FarmlandBlock;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.WorldView;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(FarmlandBlock.class)
+@Mixin(FarmBlock.class)
 public class FarmlandBlockMixin {
 
-    @Inject(method = "isWaterNearby", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "isNearWater", at = @At("HEAD"), cancellable = true)
     private static void ruralfestival$disableNearbyWaterWhenRuleIsActive(
-            WorldView world,
+            LevelReader world,
             BlockPos pos,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (world instanceof ServerWorld serverWorld
-                && serverWorld.getGameRules().getValue(RuralFestival.RURAL_WATERING_ONLY)) {
+        if (world instanceof ServerLevel serverWorld
+                && serverWorld.getGameRules().get(RuralFestival.RURAL_WATERING_ONLY)) {
             cir.setReturnValue(false);
         }
     }
@@ -31,18 +30,18 @@ public class FarmlandBlockMixin {
     @Inject(method = "randomTick", at = @At("HEAD"), cancellable = true)
     private void ruralfestival$disableVanillaFarmlandDrying(
             BlockState state,
-            ServerWorld world,
+            ServerLevel world,
             BlockPos pos,
-            net.minecraft.util.math.random.Random random,
+            net.minecraft.util.RandomSource random,
             CallbackInfo ci
     ) {
-        if (!world.getGameRules().getValue(RuralFestival.RURAL_WATERING_ONLY)) {
+        if (!world.getGameRules().get(RuralFestival.RURAL_WATERING_ONLY)) {
             return;
         }
 
-        if (world.hasRain(pos.up())) {
-            if (state.contains(FarmlandBlock.MOISTURE) && state.get(FarmlandBlock.MOISTURE) < 7) {
-                world.setBlockState(pos, state.with(FarmlandBlock.MOISTURE, 7), 2);
+        if (world.isRainingAt(pos.above())) {
+            if (state.hasProperty(FarmBlock.MOISTURE) && state.getValue(FarmBlock.MOISTURE) < 7) {
+                world.setBlock(pos, state.setValue(FarmBlock.MOISTURE, 7), 2);
             }
         }
 

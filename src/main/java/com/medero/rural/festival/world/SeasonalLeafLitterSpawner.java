@@ -5,18 +5,18 @@ import com.medero.rural.festival.RuralFestival;
 import com.medero.rural.festival.season.Season;
 import com.medero.rural.festival.season.SeasonManager;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.LeafLitterBlock;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.Heightmap;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeafLitterBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 public class SeasonalLeafLitterSpawner {
     private static final int TICK_INTERVAL = 5;
@@ -25,7 +25,7 @@ public class SeasonalLeafLitterSpawner {
 
     public static void register() {
         ServerTickEvents.END_WORLD_TICK.register(world -> {
-            if (world.getTime() % TICK_INTERVAL != 0) {
+            if (world.getGameTime() % TICK_INTERVAL != 0) {
                 return;
             }
 
@@ -33,39 +33,39 @@ public class SeasonalLeafLitterSpawner {
                 return;
             }
 
-            for (ServerPlayerEntity player : world.getPlayers()) {
+            for (ServerPlayer player : world.players()) {
                 runAttemptsAroundPlayer(world, player);
             }
         });
     }
 
-    private static boolean isLeafLitterSeason(ServerWorld world) {
+    private static boolean isLeafLitterSeason(ServerLevel world) {
         Season season = SeasonManager.getCurrentSeason(world);
         int day = SeasonManager.getDayOfSeason(world);
 
         return season == Season.AUTUMN || (season == Season.SUMMER && day >= MIN_SUMMER_DAY);
     }
 
-    private static void runAttemptsAroundPlayer(ServerWorld world, ServerPlayerEntity player) {
-        Random random = world.getRandom();
-        int simulationDistance = world.getServer().getPlayerManager().getSimulationDistance();
+    private static void runAttemptsAroundPlayer(ServerLevel world, ServerPlayer player) {
+        RandomSource random = world.getRandom();
+        int simulationDistance = world.getServer().getPlayerList().getSimulationDistance();
 
-        ChunkPos center = player.getChunkPos();
+        ChunkPos center = player.chunkPosition();
 
         for (int i = 0; i < ATTEMPTS_PER_PLAYER; i++) {
-            int chunkX = center.x + random.nextBetween(-simulationDistance, simulationDistance);
-            int chunkZ = center.z + random.nextBetween(-simulationDistance, simulationDistance);
+            int chunkX = center.x + random.nextIntBetweenInclusive(-simulationDistance, simulationDistance);
+            int chunkZ = center.z + random.nextIntBetweenInclusive(-simulationDistance, simulationDistance);
 
-            if (!world.isChunkLoaded(chunkX, chunkZ)) {
+            if (!world.hasChunk(chunkX, chunkZ)) {
                 continue;
             }
 
             int x = (chunkX << 4) + random.nextInt(16);
             int z = (chunkZ << 4) + random.nextInt(16);
-            int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
+            int y = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
 
             BlockPos litterPos = new BlockPos(x, y, z);
-            BlockPos groundPos = litterPos.down();
+            BlockPos groundPos = litterPos.below();
 
             if (tryPlaceLeafLitter(world, litterPos, groundPos, random)) {
                 break;
@@ -73,11 +73,11 @@ public class SeasonalLeafLitterSpawner {
         }
     }
 
-    private static boolean tryPlaceLeafLitter(ServerWorld world, BlockPos litterPos, BlockPos groundPos, Random random) {
+    private static boolean tryPlaceLeafLitter(ServerLevel world, BlockPos litterPos, BlockPos groundPos, RandomSource random) {
         BlockState groundState = world.getBlockState(groundPos);
         BlockState targetState = world.getBlockState(litterPos);
 
-        if (!targetState.isAir() && !targetState.isOf(RuralBlocks.NATURAL_LEAF_LITTER)) {
+        if (!targetState.isAir() && !targetState.is(RuralBlocks.NATURAL_LEAF_LITTER)) {
             return false;
         }
 
@@ -91,40 +91,40 @@ public class SeasonalLeafLitterSpawner {
 
         int amountToAdd = random.nextFloat() < 0.25f ? 2 : 1;
 
-        if (targetState.isOf(RuralBlocks.NATURAL_LEAF_LITTER)) {
-            int current = targetState.get(Properties.SEGMENT_AMOUNT);
+        if (targetState.is(RuralBlocks.NATURAL_LEAF_LITTER)) {
+            int current = targetState.getValue(BlockStateProperties.SEGMENT_AMOUNT);
             if (current >= 4) {
                 return false;
             }
 
             int newAmount = Math.min(4, current + amountToAdd);
-            world.setBlockState(litterPos, targetState.with(Properties.SEGMENT_AMOUNT, newAmount), 3);
+            world.setBlock(litterPos, targetState.setValue(BlockStateProperties.SEGMENT_AMOUNT, newAmount), 3);
             return true;
         }
 
         Direction randomFacing = getRandomHorizontalDirection(random);
 
-        world.setBlockState(
+        world.setBlock(
                 litterPos,
-                RuralBlocks.NATURAL_LEAF_LITTER.getDefaultState().with(Properties.SEGMENT_AMOUNT, amountToAdd).with(LeafLitterBlock.HORIZONTAL_FACING, randomFacing),
+                RuralBlocks.NATURAL_LEAF_LITTER.defaultBlockState().setValue(BlockStateProperties.SEGMENT_AMOUNT, amountToAdd).setValue(LeafLitterBlock.FACING, randomFacing),
                 3
         );
         return true;
     }
 
     private static boolean canSupportLeafLitter(BlockState groundState) {
-        return groundState.isIn(BlockTags.DIRT)
-                || groundState.isOf(Blocks.GRASS_BLOCK)
-                || groundState.isOf(Blocks.MYCELIUM)
-                || groundState.isOf(Blocks.PODZOL)
-                || groundState.isOf(Blocks.COARSE_DIRT)
-                || groundState.isOf(Blocks.ROOTED_DIRT)
-                || groundState.isOf(Blocks.MOSS_BLOCK)
-                || groundState.isOf(Blocks.PALE_MOSS_BLOCK);
+        return groundState.is(BlockTags.DIRT)
+                || groundState.is(Blocks.GRASS_BLOCK)
+                || groundState.is(Blocks.MYCELIUM)
+                || groundState.is(Blocks.PODZOL)
+                || groundState.is(Blocks.COARSE_DIRT)
+                || groundState.is(Blocks.ROOTED_DIRT)
+                || groundState.is(Blocks.MOSS_BLOCK)
+                || groundState.is(Blocks.PALE_MOSS_BLOCK);
     }
 
-    private static boolean hasNearbyValidLeaves(ServerWorld world, BlockPos center) {
-        BlockPos.Mutable mutable = new BlockPos.Mutable();
+    private static boolean hasNearbyValidLeaves(ServerLevel world, BlockPos center) {
+        BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
 
         for (int dx = -4; dx <= 4; dx++) {
             for (int dy = -3; dy <= 3; dy++) {
@@ -132,11 +132,11 @@ public class SeasonalLeafLitterSpawner {
                     mutable.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
                     BlockState state = world.getBlockState(mutable);
 
-                    if (!state.isIn(BlockTags.LEAVES)) {
+                    if (!state.is(BlockTags.LEAVES)) {
                         continue;
                     }
 
-                    if (state.isOf(Blocks.CHERRY_LEAVES)) {
+                    if (state.is(Blocks.CHERRY_LEAVES)) {
                         continue;
                     }
 
@@ -147,8 +147,8 @@ public class SeasonalLeafLitterSpawner {
 
         return false;
     }
-    private static Direction getRandomHorizontalDirection(Random random) {
-        Direction[] directions = Direction.Type.HORIZONTAL.stream().toArray(Direction[]::new);
+    private static Direction getRandomHorizontalDirection(RandomSource random) {
+        Direction[] directions = Direction.Plane.HORIZONTAL.stream().toArray(Direction[]::new);
         return directions[random.nextInt(directions.length)];
     }
 }

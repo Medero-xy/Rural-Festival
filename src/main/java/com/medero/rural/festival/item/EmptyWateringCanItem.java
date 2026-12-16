@@ -1,63 +1,63 @@
 package com.medero.rural.festival.item;
 
 import com.medero.rural.festival.RuralItems;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 public class EmptyWateringCanItem extends Item {
 
-    public EmptyWateringCanItem(Settings settings) {
+    public EmptyWateringCanItem(Properties settings) {
         super(settings);
     }
 
     @Override
-    public ActionResult use(World world, PlayerEntity user, Hand hand) {
-        ItemStack itemStack = user.getStackInHand(hand);
+    public InteractionResult use(Level world, Player user, InteractionHand hand) {
+        ItemStack itemStack = user.getItemInHand(hand);
 
-        BlockHitResult hitResult = raycast(world, user, RaycastContext.FluidHandling.SOURCE_ONLY);
+        BlockHitResult hitResult = getPlayerPOVHitResult(world, user, ClipContext.Fluid.SOURCE_ONLY);
 
         if (hitResult.getType() == HitResult.Type.MISS) {
-            return ActionResult.PASS;
+            return InteractionResult.PASS;
         }
 
         if (hitResult.getType() != HitResult.Type.BLOCK) {
-            return ActionResult.PASS;
+            return InteractionResult.PASS;
         }
 
         BlockPos blockPos = hitResult.getBlockPos();
         FluidState fluidState = world.getFluidState(blockPos);
 
-        if (!fluidState.isIn(FluidTags.WATER) || !fluidState.isStill()) {
-            return ActionResult.PASS;
+        if (!fluidState.is(FluidTags.WATER) || !fluidState.isSource()) {
+            return InteractionResult.PASS;
         }
 
         world.playSound(user, user.getX(), user.getY(), user.getZ(),
-                SoundEvents.ITEM_BUCKET_FILL, SoundCategory.PLAYERS, 1.0f, 1.0f);
+                SoundEvents.BUCKET_FILL, SoundSource.PLAYERS, 1.0f, 1.0f);
 
-        if (!world.isClient()) {
+        if (!world.isClientSide()) {
             ItemStack filledStack = new ItemStack(RuralItems.WATERING_CAN);
 
             if (user.isCreative()) {
-                user.setStackInHand(hand, filledStack);
+                user.setItemInHand(hand, filledStack);
             } else {
-                user.setStackInHand(hand, filledStack);
+                user.setItemInHand(hand, filledStack);
             }
 
-            return ActionResult.SUCCESS_SERVER;
+            return InteractionResult.SUCCESS_SERVER;
         }
 
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 }

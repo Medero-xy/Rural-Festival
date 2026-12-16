@@ -1,6 +1,6 @@
 package com.medero.rural.festival.season;
 
-import net.minecraft.world.World;
+import net.minecraft.world.level.Level;
 
 public class SeasonManager {
 
@@ -8,8 +8,8 @@ public class SeasonManager {
 
     public static Season clientSeason = null; // Memória do cliente
 
-    public static Season getCurrentSeason(World world) {
-        long timeOfDay = world.getTimeOfDay();
+    public static Season getCurrentSeason(Level world) {
+        long timeOfDay = world.getDayTime();
         long currentMinecraftDay = timeOfDay / 24000L;
 
         int yearLength = DAYS_PER_SEASON * 4;
@@ -20,8 +20,8 @@ public class SeasonManager {
         return Season.values()[seasonIndex];
     }
 
-    public static int getDayOfSeason(World world) {
-        long timeOfDay = world.getTimeOfDay();
+    public static int getDayOfSeason(Level world) {
+        long timeOfDay = world.getDayTime();
         long currentMinecraftDay = timeOfDay / 24000L;
 
         int yearLength = DAYS_PER_SEASON * 4;

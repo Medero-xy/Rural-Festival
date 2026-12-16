@@ -1,15 +1,14 @@
 package com.medero.rural.festival.world;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.CropBlock;
-import net.minecraft.block.FarmlandBlock;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import com.medero.rural.festival.RuralFestival;
 
 import java.util.HashMap;
@@ -25,13 +24,13 @@ public class DailyFarmingManager {
         ServerTickEvents.END_WORLD_TICK.register(DailyFarmingManager::onEndWorldTick);
     }
 
-    private static void onEndWorldTick(ServerWorld world) {
-        if (world.getRegistryKey() != World.OVERWORLD) {
+    private static void onEndWorldTick(ServerLevel world) {
+        if (world.dimension() != Level.OVERWORLD) {
             return;
         }
 
-        long currentDay = world.getTimeOfDay() / 24000L;
-        String worldKey = world.getRegistryKey().getValue().toString();
+        long currentDay = world.getDayTime() / 24000L;
+        String worldKey = world.dimension().identifier().toString();
 
         Long lastProcessedDay = LAST_PROCESSED_DAY.get(worldKey);
 
@@ -46,7 +45,7 @@ public class DailyFarmingManager {
         }
     }
 
-    private static void processDailyFarmlandAndCrops(ServerWorld world) {
+    private static void processDailyFarmlandAndCrops(ServerLevel world) {
         Set<BlockPos> farmlandToDry = new HashSet<>();
 
         int scannedPositions = 0;
@@ -56,16 +55,16 @@ public class DailyFarmingManager {
 
         RuralFestival.LOGGER.info("=== Iniciando processamento diário de plantações ===");
 
-        for (ServerPlayerEntity player : world.getPlayers()) {
-            BlockPos playerPos = player.getBlockPos();
+        for (ServerPlayer player : world.players()) {
+            BlockPos playerPos = player.blockPosition();
             int radius = 16;
 
             RuralFestival.LOGGER.info("Escaneando área ao redor do player {} em {}", player.getName().getString(), playerPos);
 
-            BlockPos min = playerPos.add(-radius, -8, -radius);
-            BlockPos max = playerPos.add(radius, 8, radius);
+            BlockPos min = playerPos.offset(-radius, -8, -radius);
+            BlockPos max = playerPos.offset(radius, 8, radius);
 
-            for (BlockPos pos : BlockPos.iterate(min, max)) {
+            for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
                 scannedPositions++;
 
                 BlockState cropState = world.getBlockState(pos);
@@ -78,27 +77,27 @@ public class DailyFarmingManager {
                 foundCropBlocks++;
                 RuralFestival.LOGGER.info("Crop encontrada em {} -> bloco={}", pos, cropBlock.getClass().getSimpleName());
 
-                if (crop.isMature(cropState)) {
+                if (crop.isMaxAge(cropState)) {
                     RuralFestival.LOGGER.info("Crop em {} já está madura", pos);
                     continue;
                 }
 
-                BlockPos farmlandPos = pos.down();
+                BlockPos farmlandPos = pos.below();
                 BlockState farmlandState = world.getBlockState(farmlandPos);
 
                 RuralFestival.LOGGER.info("Bloco abaixo em {} -> {}", farmlandPos, farmlandState.getBlock().getClass().getSimpleName());
 
-                if (!(farmlandState.getBlock() instanceof FarmlandBlock)) {
+                if (!(farmlandState.getBlock() instanceof FarmBlock)) {
                     RuralFestival.LOGGER.info("Bloco abaixo NÃO é FarmlandBlock");
                     continue;
                 }
 
-                if (!farmlandState.contains(FarmlandBlock.MOISTURE)) {
+                if (!farmlandState.hasProperty(FarmBlock.MOISTURE)) {
                     RuralFestival.LOGGER.info("Farmland em {} não contém propriedade MOISTURE", farmlandPos);
                     continue;
                 }
 
-                int moisture = farmlandState.get(FarmlandBlock.MOISTURE);
+                int moisture = farmlandState.getValue(FarmBlock.MOISTURE);
                 RuralFestival.LOGGER.info("Farmland em {} tem moisture={}", farmlandPos, moisture);
 
                 if (moisture <= 0) {
@@ -113,8 +112,8 @@ public class DailyFarmingManager {
 
                 RuralFestival.LOGGER.info("Crop em {} vai crescer de {} para {}", pos, currentAge, nextAge);
 
-                world.setBlockState(pos, crop.withAge(nextAge), 3);
-                farmlandToDry.add(farmlandPos.toImmutable());
+                world.setBlock(pos, crop.getStateForAge(nextAge), 3);
+                farmlandToDry.add(farmlandPos.immutable());
                 grownCrops++;
             }
         }
@@ -122,8 +121,8 @@ public class DailyFarmingManager {
         for (BlockPos farmlandPos : farmlandToDry) {
             BlockState farmlandState = world.getBlockState(farmlandPos);
 
-            if (farmlandState.getBlock() instanceof FarmlandBlock && farmlandState.contains(FarmlandBlock.MOISTURE)) {
-                world.setBlockState(farmlandPos, farmlandState.with(FarmlandBlock.MOISTURE, 0), 3);
+            if (farmlandState.getBlock() instanceof FarmBlock && farmlandState.hasProperty(FarmBlock.MOISTURE)) {
+                world.setBlock(farmlandPos, farmlandState.setValue(FarmBlock.MOISTURE, 0), 3);
                 RuralFestival.LOGGER.info("Farmland em {} foi secada após processamento", farmlandPos);
             }
         }

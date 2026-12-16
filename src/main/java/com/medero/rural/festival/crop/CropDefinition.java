@@ -1,6 +1,6 @@
 package com.medero.rural.festival.crop;
 
-import net.minecraft.item.Item;
+import net.minecraft.world.item.Item;
 
 public class CropDefinition {
 

@@ -3,17 +3,17 @@ package com.medero.rural.festival.world;
 import com.medero.rural.festival.season.Season;
 import com.medero.rural.festival.season.SeasonManager;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBiomeTags;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 
 
 public class SeasonClimateManager {
 
-    public static float getSeasonTemperatureOffset(World world, BlockPos pos) {
+    public static float getSeasonTemperatureOffset(Level world, BlockPos pos) {
         Season season = SeasonManager.getCurrentSeason(world);
-        RegistryEntry<Biome> biomeEntry = world.getBiome(pos);
+        Holder<Biome> biomeEntry = world.getBiome(pos);
 
         // Tropical (Jungle): Estável o ano todo. Nenhuma alteração.
         if (isTropicalBiome(biomeEntry)) {
@@ -50,14 +50,14 @@ public class SeasonClimateManager {
         };
     }
 
-    public static float getEffectiveTemperature(World world, BlockPos pos) {
+    public static float getEffectiveTemperature(Level world, BlockPos pos) {
         int seaLevel = world.getSeaLevel();
-        float baseTemperature = world.getBiome(pos).value().getTemperature();
+        float baseTemperature = world.getBiome(pos).value().getBaseTemperature();
         return baseTemperature + getSeasonTemperatureOffset(world, pos);
     }
 
-    public static boolean canSeasonallySnow(World world, BlockPos pos) {
-        RegistryEntry<Biome> biomeEntry = world.getBiome(pos);
+    public static boolean canSeasonallySnow(Level world, BlockPos pos) {
+        Holder<Biome> biomeEntry = world.getBiome(pos);
 
         if (!biomeEntry.value().hasPrecipitation()) {
             return false;
@@ -70,24 +70,24 @@ public class SeasonClimateManager {
         return getEffectiveTemperature(world, pos) <= 0.15f;
     }
 
-    public static boolean isNeverSnowBiome(RegistryEntry<Biome> biomeEntry) {
-        return biomeEntry.isIn(ConventionalBiomeTags.IS_DESERT)
-                || biomeEntry.isIn(ConventionalBiomeTags.IS_BADLANDS);
+    public static boolean isNeverSnowBiome(Holder<Biome> biomeEntry) {
+        return biomeEntry.is(ConventionalBiomeTags.IS_DESERT)
+                || biomeEntry.is(ConventionalBiomeTags.IS_BADLANDS);
     }
 
-    public static boolean isSavannaBiome(RegistryEntry<Biome> biomeEntry) {
-        return biomeEntry.isIn(ConventionalBiomeTags.IS_SAVANNA);
+    public static boolean isSavannaBiome(Holder<Biome> biomeEntry) {
+        return biomeEntry.is(ConventionalBiomeTags.IS_SAVANNA);
     }
 
-    public static boolean isEarlyColdBiome(RegistryEntry<Biome> biomeEntry) {
-        return biomeEntry.isIn(ConventionalBiomeTags.IS_SNOWY)
-                || biomeEntry.isIn(ConventionalBiomeTags.IS_ICY)
-                || biomeEntry.isIn(ConventionalBiomeTags.IS_TAIGA);
+    public static boolean isEarlyColdBiome(Holder<Biome> biomeEntry) {
+        return biomeEntry.is(ConventionalBiomeTags.IS_SNOWY)
+                || biomeEntry.is(ConventionalBiomeTags.IS_ICY)
+                || biomeEntry.is(ConventionalBiomeTags.IS_TAIGA);
     }
 
-    public static float getSeasonRainChance(World world, BlockPos pos) {
+    public static float getSeasonRainChance(Level world, BlockPos pos) {
         Season season = SeasonManager.getCurrentSeason(world);
-        RegistryEntry<Biome> biomeEntry = world.getBiome(pos);
+        Holder<Biome> biomeEntry = world.getBiome(pos);
 
         if (isNeverSnowBiome(biomeEntry) && !isSavannaBiome(biomeEntry)) {
             return 0.0f;
@@ -114,9 +114,9 @@ public class SeasonClimateManager {
         };
     }
 
-    public static float getSeasonThunderChance(World world, BlockPos pos) {
+    public static float getSeasonThunderChance(Level world, BlockPos pos) {
         Season season = SeasonManager.getCurrentSeason(world);
-        RegistryEntry<Biome> biomeEntry = world.getBiome(pos);
+        Holder<Biome> biomeEntry = world.getBiome(pos);
 
         if (isNeverSnowBiome(biomeEntry) && !isSavannaBiome(biomeEntry)) {
             return 0.0f;
@@ -139,19 +139,19 @@ public class SeasonClimateManager {
         };
     }
 
-    public static boolean shouldStartWinterBlizzard(World world) {
+    public static boolean shouldStartWinterBlizzard(Level world) {
         Season season = SeasonManager.getCurrentSeason(world);
         int day = SeasonManager.getDayOfSeason(world);
         return season == Season.WINTER && day == 1;
     }
 
-    public static boolean isTropicalBiome(RegistryEntry<Biome> biomeEntry) {
-        return biomeEntry.isIn(ConventionalBiomeTags.IS_JUNGLE);
+    public static boolean isTropicalBiome(Holder<Biome> biomeEntry) {
+        return biomeEntry.is(ConventionalBiomeTags.IS_JUNGLE);
     }
 
-    public static boolean isHotBiome(RegistryEntry<Biome> biomeEntry) {
-        return biomeEntry.isIn(ConventionalBiomeTags.IS_DESERT)
-                || biomeEntry.isIn(ConventionalBiomeTags.IS_BADLANDS)
-                || biomeEntry.isIn(ConventionalBiomeTags.IS_SAVANNA);
+    public static boolean isHotBiome(Holder<Biome> biomeEntry) {
+        return biomeEntry.is(ConventionalBiomeTags.IS_DESERT)
+                || biomeEntry.is(ConventionalBiomeTags.IS_BADLANDS)
+                || biomeEntry.is(ConventionalBiomeTags.IS_SAVANNA);
     }
 }

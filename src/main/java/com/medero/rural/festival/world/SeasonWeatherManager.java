@@ -4,10 +4,10 @@ import com.medero.rural.festival.RuralFestival;
 import com.medero.rural.festival.season.Season;
 import com.medero.rural.festival.season.SeasonManager;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 
 public class SeasonWeatherManager {
 
@@ -24,17 +24,17 @@ public class SeasonWeatherManager {
 
     public static void register() {
         ServerTickEvents.END_WORLD_TICK.register(world -> {
-            if (world.isClient()) {
+            if (world.isClientSide()) {
                 return;
             }
 
-            if (world.getRegistryKey() != World.OVERWORLD) {
+            if (world.dimension() != Level.OVERWORLD) {
                 return;
             }
 
             checkSeasonTransition(world);
 
-            if (world.getTime() % WEATHER_CHECK_INTERVAL != 0) {
+            if (world.getGameTime() % WEATHER_CHECK_INTERVAL != 0) {
                 return;
             }
 
@@ -42,7 +42,7 @@ public class SeasonWeatherManager {
         });
     }
 
-    private static void checkSeasonTransition(ServerWorld world) {
+    private static void checkSeasonTransition(ServerLevel world) {
         Season currentSeason = SeasonManager.getCurrentSeason(world);
 
         if (lastCheckedSeason == null) {
@@ -61,10 +61,10 @@ public class SeasonWeatherManager {
         }
     }
 
-    private static void updateWeather(ServerWorld world) {
-        if (!world.getPlayers().isEmpty()) {
-            ServerPlayerEntity anchorPlayer = world.getPlayers().get(0);
-            BlockPos pos = anchorPlayer.getBlockPos();
+    private static void updateWeather(ServerLevel world) {
+        if (!world.players().isEmpty()) {
+            ServerPlayer anchorPlayer = world.players().get(0);
+            BlockPos pos = anchorPlayer.blockPosition();
 
             float rainChance = SeasonClimateManager.getSeasonRainChance(world, pos);
             float thunderChance = SeasonClimateManager.getSeasonThunderChance(world, pos);
@@ -84,8 +84,8 @@ public class SeasonWeatherManager {
         }
     }
 
-    private static void tryStartWinterBlizzard(ServerWorld world) {
-        long currentDay = world.getTimeOfDay() / 24000L;
+    private static void tryStartWinterBlizzard(ServerLevel world) {
+        long currentDay = world.getDayTime() / 24000L;
 
         if (lastWinterBlizzardDay == currentDay) {
             return;
@@ -96,23 +96,23 @@ public class SeasonWeatherManager {
         RuralFestival.LOGGER.info("Inverno começou: iniciando nevasca de entrada.");
     }
 
-    private static void startRain(ServerWorld world) {
+    private static void startRain(ServerLevel world) {
         int rainTime = randomBetween(world, MIN_RAIN_TIME, MAX_RAIN_TIME);
-        world.setWeather(0, rainTime, true, false);
+        world.setWeatherParameters(0, rainTime, true, false);
     }
 
-    private static void startThunderstorm(ServerWorld world) {
+    private static void startThunderstorm(ServerLevel world) {
         int rainTime = randomBetween(world, MIN_RAIN_TIME, MAX_RAIN_TIME);
         int thunderTime = randomBetween(world, MIN_THUNDER_TIME, MAX_THUNDER_TIME);
-        world.setWeather(0, rainTime, true, true);
+        world.setWeatherParameters(0, rainTime, true, true);
     }
 
-    private static void keepClear(ServerWorld world) {
+    private static void keepClear(ServerLevel world) {
         int clearTime = randomBetween(world, MIN_CLEAR_TIME, MAX_CLEAR_TIME);
-        world.setWeather(clearTime, 0, false, false);
+        world.setWeatherParameters(clearTime, 0, false, false);
     }
 
-    private static int randomBetween(ServerWorld world, int min, int max) {
-        return world.random.nextBetween(min, max);
+    private static int randomBetween(ServerLevel world, int min, int max) {
+        return world.random.nextIntBetweenInclusive(min, max);
     }
 }

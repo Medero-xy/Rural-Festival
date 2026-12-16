@@ -1,14 +1,14 @@
 package com.medero.rural.festival.mixin;
 
 import com.medero.rural.festival.world.SeasonClimateManager;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.LightType;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldView;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,11 +22,11 @@ public abstract class BiomeWeatherMixin {
     public abstract boolean hasPrecipitation();
 
     // ------------------ LÓGICA DO GELO ------------------
-    @Inject(method = "canSetIce(Lnet/minecraft/world/WorldView;Lnet/minecraft/util/math/BlockPos;)Z", at = @At("HEAD"), cancellable = true)
-    private void injectCustomIceLogic(WorldView world, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = "shouldFreeze(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z", at = @At("HEAD"), cancellable = true)
+    private void injectCustomIceLogic(LevelReader world, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
 
         // Se não for World, deixa o Vanilla agir
-        if (!(world instanceof World realWorld)) return;
+        if (!(world instanceof Level realWorld)) return;
 
         // Se não for frio o suficiente, não permite congelar (isso substitui a sua injeção antiga de gelo)
         if (SeasonClimateManager.getEffectiveTemperature(realWorld, pos) > 0.15f) {
@@ -41,16 +41,16 @@ public abstract class BiomeWeatherMixin {
         }
 
         // 2. CHECA LUZ E ALTURA (Regras do Vanilla)
-        if (realWorld.isOutOfHeightLimit(pos.getY()) || realWorld.getLightLevel(LightType.BLOCK, pos) >= 10) {
+        if (realWorld.isOutsideBuildHeight(pos.getY()) || realWorld.getBrightness(LightLayer.BLOCK, pos) >= 10) {
             cir.setReturnValue(false);
             return;
         }
 
         // 3. REGRA DAS MARGENS
         boolean isNearShoreOrIce = false;
-        for (Direction dir : Direction.Type.HORIZONTAL) {
-            BlockState neighborState = realWorld.getBlockState(pos.offset(dir));
-            if (neighborState.isOf(Blocks.ICE) || (!neighborState.isOf(Blocks.WATER) && !neighborState.isAir() && !neighborState.isOf(Blocks.KELP_PLANT) && !neighborState.isOf(Blocks.SEAGRASS) && !neighborState.isOf(Blocks.TALL_SEAGRASS))) {
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            BlockState neighborState = realWorld.getBlockState(pos.relative(dir));
+            if (neighborState.is(Blocks.ICE) || (!neighborState.is(Blocks.WATER) && !neighborState.isAir() && !neighborState.is(Blocks.KELP_PLANT) && !neighborState.is(Blocks.SEAGRASS) && !neighborState.is(Blocks.TALL_SEAGRASS))) {
                 isNearShoreOrIce = true;
                 break;
             }
@@ -63,7 +63,7 @@ public abstract class BiomeWeatherMixin {
 
         // Se for Água e chegou até aqui, CONGELA!
         BlockState blockState = realWorld.getBlockState(pos);
-        if (blockState.isOf(Blocks.WATER)) {
+        if (blockState.is(Blocks.WATER)) {
             cir.setReturnValue(true);
         } else {
             cir.setReturnValue(false);
@@ -72,23 +72,23 @@ public abstract class BiomeWeatherMixin {
 
 
     // ------------------ LÓGICA DA NEVE ------------------
-    @Inject(method = "canSetSnow", at = @At("HEAD"), cancellable = true)
-    private void injectSeasonSnow(WorldView worldView, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
-        if (worldView instanceof World world) {
+    @Inject(method = "shouldSnow", at = @At("HEAD"), cancellable = true)
+    private void injectSeasonSnow(LevelReader worldView, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        if (worldView instanceof Level world) {
             // Se está frio o suficiente para nevar...
             if (SeasonClimateManager.getEffectiveTemperature(world, pos) <= 0.15f) {
 
                 // Regras Vanilla de altura e luz
-                if (!world.isOutOfHeightLimit(pos.getY()) && world.getLightLevel(LightType.BLOCK, pos) < 10) {
+                if (!world.isOutsideBuildHeight(pos.getY()) && world.getBrightness(LightLayer.BLOCK, pos) < 10) {
 
                     BlockState blockState = world.getBlockState(pos);
 
                     boolean isAir = blockState.isAir();
                     // O leaf litter deixa de existir e vira neve
-                    boolean isLeafLitter = blockState.getBlock().getTranslationKey().contains("leaf_litter");
+                    boolean isLeafLitter = blockState.getBlock().getDescriptionId().contains("leaf_litter");
 
                     // Se for ar ou leaf litter, e a neve puder ser colocada em cima do bloco de baixo
-                    if ((isAir || isLeafLitter) && Blocks.SNOW.getDefaultState().canPlaceAt(world, pos)) {
+                    if ((isAir || isLeafLitter) && Blocks.SNOW.defaultBlockState().canSurvive(world, pos)) {
                         cir.setReturnValue(true);
                         return;
                     }

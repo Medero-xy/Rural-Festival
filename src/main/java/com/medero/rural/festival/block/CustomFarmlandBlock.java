@@ -1,36 +1,36 @@
 package com.medero.rural.festival.block;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.FarmlandBlock;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.WorldView;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
-public class CustomFarmlandBlock extends FarmlandBlock {
+public class CustomFarmlandBlock extends FarmBlock {
 
-    public CustomFarmlandBlock(Settings settings) {
+    public CustomFarmlandBlock(Properties settings) {
         super(settings);
     }
 
     // Sobrescrevemos o RandomTick (O batimento do coração da terra).
     // Na 1.21.1+, se não fizermos nada sobre chuva/água aqui, ela NUNCA vai umedecer sozinha!
     @Override
-    public void randomTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
-        int moisture = state.get(MOISTURE);
+    public void randomTick(BlockState state, ServerLevel world, BlockPos pos, RandomSource random) {
+        int moisture = state.getValue(MOISTURE);
 
         // Se a terra estiver completamente seca E não tiver planta, vira terra normal.
         if (!hasCrop(world, pos) && moisture == 0) {
-            setToDirt(null, state, world, pos);
+            turnToDirt(null, state, world, pos);
         }
 
         // Não chamamos o super.randomTick() para que a lógica vanilla de água não rode!
     }
 
-    private boolean hasCrop(WorldView world, BlockPos pos) {
-        Block block = world.getBlockState(pos.up()).getBlock();
+    private boolean hasCrop(LevelReader world, BlockPos pos) {
+        Block block = world.getBlockState(pos.above()).getBlock();
         // Em breve adicionaremos a nossa RuralCropBlock aqui
-        return block instanceof net.minecraft.block.CropBlock || block instanceof net.minecraft.block.StemBlock || block instanceof net.minecraft.block.AttachedStemBlock;
+        return block instanceof net.minecraft.world.level.block.CropBlock || block instanceof net.minecraft.world.level.block.StemBlock || block instanceof net.minecraft.world.level.block.AttachedStemBlock;
     }
 }

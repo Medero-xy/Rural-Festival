@@ -5,10 +5,10 @@ import com.medero.rural.festival.season.SeasonManager; // Importe seu SeasonMana
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 
 public class SeasonCommand {
 
@@ -16,27 +16,27 @@ public class SeasonCommand {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
 
             // 1. Comando base: /season (Qualquer jogador pode usar para checar a estação)
-            LiteralArgumentBuilder<ServerCommandSource> seasonCmd = CommandManager.literal("season")
+            LiteralArgumentBuilder<CommandSourceStack> seasonCmd = Commands.literal("season")
                     .executes(context -> {
-                        ServerWorld world = context.getSource().getWorld();
+                        ServerLevel world = context.getSource().getLevel();
                         Season currentSeason = SeasonManager.getCurrentSeason(world);
                         int day = SeasonManager.getDayOfSeason(world);
 
-                        context.getSource().sendMessage(Text.literal("§aEstação atual: §f" + currentSeason.name() + " §7(Dia " + day + " de " + SeasonManager.DAYS_PER_SEASON + ")"));
+                        context.getSource().sendSystemMessage(Component.literal("§aEstação atual: §f" + currentSeason.name() + " §7(Dia " + day + " de " + SeasonManager.DAYS_PER_SEASON + ")"));
                         return 1;
                     });
 
             // 2. Subcomandos: /season <spring|summer|autumn|winter> [day]
             for (Season season : Season.values()) {
-                seasonCmd.then(CommandManager.literal(season.name().toLowerCase())
+                seasonCmd.then(Commands.literal(season.name().toLowerCase())
                         // REQUISITO: Apenas Nível 2 (OP) pode alterar a estação
-                        .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 
                         // Executa se não passar o dia (assume dia 1)
                         .executes(context -> executeSeasonChange(context.getSource(), season, 1))
 
                         // Executa se passar o dia
-                        .then(CommandManager.argument("day", IntegerArgumentType.integer(1, SeasonManager.DAYS_PER_SEASON))
+                        .then(Commands.argument("day", IntegerArgumentType.integer(1, SeasonManager.DAYS_PER_SEASON))
                                 .executes(context -> executeSeasonChange(context.getSource(), season, IntegerArgumentType.getInteger(context, "day")))
                         )
                 );
@@ -46,10 +46,10 @@ public class SeasonCommand {
         });
     }
 
-    private static int executeSeasonChange(ServerCommandSource source, Season targetSeason, int targetDay) {
-        ServerWorld world = source.getWorld();
+    private static int executeSeasonChange(CommandSourceStack source, Season targetSeason, int targetDay) {
+        ServerLevel world = source.getLevel();
 
-        long currentTime = world.getTimeOfDay();
+        long currentTime = world.getDayTime();
         long timeInDay = currentTime % 24000L; // Guarda a hora exata do dia (sol/lua)
         long currentTotalDays = currentTime / 24000L; // Dias totais passados no mundo
 
@@ -74,9 +74,9 @@ public class SeasonCommand {
         // Reconstrói os ticks (Dias totais alvo * 24000 + horário que estava)
         long targetTimeTicks = (targetTotalDays * 24000L) + timeInDay;
 
-        world.setTimeOfDay(targetTimeTicks);
+        world.setDayTime(targetTimeTicks);
 
-        source.sendMessage(Text.literal("§eTempo avançado! A estação agora é §f" + targetSeason.name() + " §e(Dia " + targetDay + ")"));
+        source.sendSystemMessage(Component.literal("§eTempo avançado! A estação agora é §f" + targetSeason.name() + " §e(Dia " + targetDay + ")"));
 
         return 1;
     }
