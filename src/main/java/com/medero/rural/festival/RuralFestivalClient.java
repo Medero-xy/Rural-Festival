@@ -2,17 +2,24 @@ package com.medero.rural.festival;
 
 import com.medero.rural.festival.season.Season;
 import com.medero.rural.festival.season.SeasonHudOverlay;
+import com.medero.rural.festival.season.SeasonManager;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.BlockRenderLayerMap;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.BlockColorRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.BiomeColors;
-import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.packs.PackType;
 import com.medero.rural.festival.client.colormap.SeasonColormapLoader;
-import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
 import com.medero.rural.festival.world.SeasonClimateManager;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.List;
 
 public class RuralFestivalClient implements ClientModInitializer {
 
@@ -23,10 +30,6 @@ public class RuralFestivalClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
 
-        // =========================================================
-        // A LINHA MÁGICA DA TRANSPARÊNCIA (Que estava faltando)
-        // =========================================================
-        BlockRenderLayerMap.putBlock(RuralBlocks.NATURAL_LEAF_LITTER, ChunkSectionLayer.CUTOUT);
 
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new SeasonColormapLoader());
 
@@ -39,7 +42,11 @@ public class RuralFestivalClient implements ClientModInitializer {
                 } else if (com.medero.rural.festival.season.SeasonManager.clientSeason != currentRealSeason) {
                     com.medero.rural.festival.season.SeasonManager.clientSeason = currentRealSeason;
                     if (client.levelRenderer != null) {
-                        client.levelRenderer.allChanged();
+                        client.levelRenderer.invalidateCompiledGeometry(
+                                client.level,
+                                client.options,
+                                client.gameRenderer.mainCamera(),
+                                client.getBlockColors());
                     }
                 }
             } else {
@@ -48,34 +55,42 @@ public class RuralFestivalClient implements ClientModInitializer {
         });
 
         // Cor das Folhas da Bétula (Pega do seu Colormap)
-        ColorProviderRegistry.BLOCK.register((state, view, pos, tintIndex) -> {
-            net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
-            if (client.level == null || pos == null) return 0x80a755;
+        BlockColorRegistry.register(List.of(new BlockTintSource() {
+            @Override
+            public int colorInWorld(BlockState state, BlockAndTintGetter level, BlockPos pos) {
+                Minecraft client = Minecraft.getInstance();
+                if (client.level == null || pos == null) return 0x80a755;
 
-            Season currentSeason = com.medero.rural.festival.season.SeasonManager.getCurrentSeason(client.level);
-            String seasonName = currentSeason.name().toLowerCase();
+                Season currentSeason = SeasonManager.getCurrentSeason(client.level);
+                String seasonName = currentSeason.name().toLowerCase();
+                double temperature = client.level.getBiome(pos).value().getBaseTemperature();
+                boolean hasRain = client.level.getBiome(pos).value().hasPrecipitation();
+                double humidity = hasRain ? Math.max(0.4, 1.0 - (temperature * 0.5)) : 0.0;
 
-            double temperature = client.level.getBiome(pos).value().getBaseTemperature();
-            boolean hasRain = client.level.getBiome(pos).value().hasPrecipitation();
-            double humidity = hasRain ? Math.max(0.4, 1.0 - (temperature * 0.5)) : 0.0;
+                int color = SeasonColormapLoader.getSeasonalColor("birch", seasonName, temperature, humidity);
+                return color != -1 ? color : 0x80a755;
+            }
 
-            int color = SeasonColormapLoader.getSeasonalColor("birch", seasonName, temperature, humidity);
-            return color != -1 ? color : 0x80a755;
-        }, net.minecraft.world.level.block.Blocks.BIRCH_LEAVES);
+            @Override
+            public int color(BlockState state) {
+                return 0x80a755;
+            }
+        }), Blocks.BIRCH_LEAVES);
 
-        HudRenderCallback.EVENT.register(new SeasonHudOverlay());
+        HudElementRegistry.addLast(RuralFestival.id("season_hud"), new SeasonHudOverlay());
 
         // Cor Seca (Dry Foliage) para a nossa Leaf Litter
-        ColorProviderRegistry.BLOCK.register((state, world, pos, tintIndex) -> {
-            if (world != null && pos != null) {
-                try {
-                    return BiomeColors.getAverageDryFoliageColor(world, pos);
-                } catch (Exception | NoSuchMethodError e) {
-                    return 0xAFAFAF;
-                }
+        BlockColorRegistry.register(List.of(new BlockTintSource() {
+            @Override
+            public int colorInWorld(BlockState state, BlockAndTintGetter level, BlockPos pos) {
+                return BiomeColors.getAverageDryFoliageColor(level, pos);
             }
-            return 0xAFAFAF;
-        }, RuralBlocks.NATURAL_LEAF_LITTER);
+
+            @Override
+            public int color(BlockState state) {
+                return 0xAFAFAF;
+            }
+        }), RuralBlocks.NATURAL_LEAF_LITTER);
         
     }
 

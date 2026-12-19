@@ -2,6 +2,7 @@ package com.medero.rural.festival.commands;
 
 import com.medero.rural.festival.season.Season;
 import com.medero.rural.festival.season.SeasonManager; // Importe seu SeasonManager
+import com.medero.rural.festival.season.TimeUtil;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -49,7 +50,7 @@ public class SeasonCommand {
     private static int executeSeasonChange(CommandSourceStack source, Season targetSeason, int targetDay) {
         ServerLevel world = source.getLevel();
 
-        long currentTime = world.getDayTime();
+        long currentTime = TimeUtil.getDayTime(world);
         long timeInDay = currentTime % 24000L; // Guarda a hora exata do dia (sol/lua)
         long currentTotalDays = currentTime / 24000L; // Dias totais passados no mundo
 
@@ -74,7 +75,7 @@ public class SeasonCommand {
         // Reconstrói os ticks (Dias totais alvo * 24000 + horário que estava)
         long targetTimeTicks = (targetTotalDays * 24000L) + timeInDay;
 
-        world.setDayTime(targetTimeTicks);
+        TimeUtil.setDayTime(world, targetTimeTicks);
 
         source.sendSystemMessage(Component.literal("§eTempo avançado! A estação agora é §f" + targetSeason.name() + " §e(Dia " + targetDay + ")"));
 

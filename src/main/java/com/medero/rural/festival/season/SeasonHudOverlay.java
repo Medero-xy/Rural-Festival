@@ -1,21 +1,21 @@
 package com.medero.rural.festival.season;
 
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-public class SeasonHudOverlay implements HudRenderCallback {
+public class SeasonHudOverlay {
 
-    @Override
-    public void onHudRender(GuiGraphics drawContext, DeltaTracker tickCounter) {
+    public static void render(GuiGraphicsExtractor drawContext, DeltaTracker tickCounter) {
         Minecraft client = Minecraft.getInstance();
         if (client == null || client.level == null) return;
 
         Season currentSeason = SeasonManager.getCurrentSeason(client.level);
         int currentDayOfSeason = SeasonManager.getDayOfSeason(client.level);
-        long timeOfDay = client.level.getDayTime();
+        long timeOfDay = client.level.getOverworldClockTime();
         long currentMinecraftDay = timeOfDay / 24000L;
 
         // Relógio
@@ -58,7 +58,7 @@ public class SeasonHudOverlay implements HudRenderCallback {
 
         // 1. Desenha o Ícone (Flor)
         Identifier iconTexture = Identifier.fromNamespaceAndPath("ruralfestival", "textures/gui/" + currentSeason.name().toLowerCase() + ".png");
-        drawContext.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, iconTexture,
+        drawContext.blit(GuiPipeline.TEXTURED, iconTexture,
                 imagemX, imagemY,
                 0.0f, 0.0f,
                 tamanhoNaTela, tamanhoNaTela,
@@ -82,11 +82,11 @@ public class SeasonHudOverlay implements HudRenderCallback {
         int textoRelogioYEscalado = (int) (textoRelogioY / escalaTexto);
 
         // 3. Desenha a Estação (ex: "Primavera 1")
-        drawContext.drawString(client.font, seasonName, textoXEscalado, textoEstacaoYEscalado, seasonColor);
+        drawContext.text(client.font, seasonName, textoXEscalado, textoEstacaoYEscalado, seasonColor);
 
         // 4. Desenha o Relógio (ex: "SEG 12:05")
         String infoString = dayString.toUpperCase() + "   " + timeString;
-        drawContext.drawString(client.font, infoString, textoXEscalado, textoRelogioYEscalado, 0xFFFFFFFF);
+        drawContext.text(client.font, infoString, textoXEscalado, textoRelogioYEscalado, 0xFFFFFFFF);
 
         // 5. "Restaura" a tela para o tamanho normal para não bugar o resto do jogo
         drawContext.pose().popMatrix();

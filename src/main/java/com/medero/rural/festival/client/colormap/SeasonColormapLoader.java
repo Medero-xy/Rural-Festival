@@ -31,8 +31,8 @@ public class SeasonColormapLoader implements SimpleSynchronousResourceReloadList
         int x = (int) ((1.0 - temperature) * 255.0);
         int y = (int) ((1.0 - humidity) * 255.0);
 
-        x = Mth.clamp(x, 0, 255);
-        y = Mth.clamp(y, 0, 255);
+        x = Math.clamp(x, 0, 255);
+        y = Math.clamp(y, 0, 255);
 
         if (pixels.length == 256 * 256) {
             return pixels[y * 256 + x];

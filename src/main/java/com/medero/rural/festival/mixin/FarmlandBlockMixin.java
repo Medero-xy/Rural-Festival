@@ -4,7 +4,7 @@ import com.medero.rural.festival.RuralFestival;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(FarmBlock.class)
+@Mixin(FarmlandBlock.class)
 public class FarmlandBlockMixin {
 
     @Inject(method = "isNearWater", at = @At("HEAD"), cancellable = true)
@@ -40,8 +40,8 @@ public class FarmlandBlockMixin {
         }
 
         if (world.isRainingAt(pos.above())) {
-            if (state.hasProperty(FarmBlock.MOISTURE) && state.getValue(FarmBlock.MOISTURE) < 7) {
-                world.setBlock(pos, state.setValue(FarmBlock.MOISTURE, 7), 2);
+            if (state.hasProperty(FarmlandBlock.MOISTURE) && state.getValue(FarmlandBlock.MOISTURE) < 7) {
+                world.setBlock(pos, state.setValue(FarmlandBlock.MOISTURE, 7), 2);
             }
         }
 

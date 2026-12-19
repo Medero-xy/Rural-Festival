@@ -33,7 +33,7 @@ public class NaturalLeafLitterBlock extends LeafLitterBlock {
     public void onPlace(BlockState state, net.minecraft.world.level.Level world, BlockPos pos, BlockState oldState, boolean notify) {
         super.onPlace(state, world, pos, oldState, notify);
         // Agenda um tick forçado para daqui a um tempo (ex: de 1 a 2 minutos)
-        world.scheduleTick(pos, this, world.random.nextIntBetweenInclusive(600, 2400));
+        world.scheduleTick(pos, this, world.getRandom().nextIntBetweenInclusive(600, 2400));
     }
 
     // Em vez de usar apenas randomTick, usamos o scheduledTick também para garantir a rapidez!

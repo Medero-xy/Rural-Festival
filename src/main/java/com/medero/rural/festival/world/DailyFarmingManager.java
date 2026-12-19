@@ -7,7 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import com.medero.rural.festival.RuralFestival;
 
@@ -87,17 +87,17 @@ public class DailyFarmingManager {
 
                 RuralFestival.LOGGER.info("Bloco abaixo em {} -> {}", farmlandPos, farmlandState.getBlock().getClass().getSimpleName());
 
-                if (!(farmlandState.getBlock() instanceof FarmBlock)) {
+                if (!(farmlandState.getBlock() instanceof FarmlandBlock)) {
                     RuralFestival.LOGGER.info("Bloco abaixo NÃO é FarmlandBlock");
                     continue;
                 }
 
-                if (!farmlandState.hasProperty(FarmBlock.MOISTURE)) {
+                if (!farmlandState.hasProperty(FarmlandBlock.MOISTURE)) {
                     RuralFestival.LOGGER.info("Farmland em {} não contém propriedade MOISTURE", farmlandPos);
                     continue;
                 }
 
-                int moisture = farmlandState.getValue(FarmBlock.MOISTURE);
+                int moisture = farmlandState.getValue(FarmlandBlock.MOISTURE);
                 RuralFestival.LOGGER.info("Farmland em {} tem moisture={}", farmlandPos, moisture);
 
                 if (moisture <= 0) {
@@ -121,8 +121,8 @@ public class DailyFarmingManager {
         for (BlockPos farmlandPos : farmlandToDry) {
             BlockState farmlandState = world.getBlockState(farmlandPos);
 
-            if (farmlandState.getBlock() instanceof FarmBlock && farmlandState.hasProperty(FarmBlock.MOISTURE)) {
-                world.setBlock(farmlandPos, farmlandState.setValue(FarmBlock.MOISTURE, 0), 3);
+            if (farmlandState.getBlock() instanceof FarmlandBlock && farmlandState.hasProperty(FarmlandBlock.MOISTURE)) {
+                world.setBlock(farmlandPos, farmlandState.setValue(FarmlandBlock.MOISTURE, 0), 3);
                 RuralFestival.LOGGER.info("Farmland em {} foi secada após processamento", farmlandPos);
             }
         }

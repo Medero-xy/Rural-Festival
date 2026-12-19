@@ -5,13 +5,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class CustomFarmlandBlock extends FarmBlock {
+public class CustomFarmlandBlock extends FarmlandBlock {
 
     public CustomFarmlandBlock(Properties settings) {
-        super(settings);
+        super(Blocks.DIRT, settings);
     }
 
     // Sobrescrevemos o RandomTick (O batimento do coração da terra).
@@ -22,7 +23,8 @@ public class CustomFarmlandBlock extends FarmBlock {
 
         // Se a terra estiver completamente seca E não tiver planta, vira terra normal.
         if (!hasCrop(world, pos) && moisture == 0) {
-            turnToDirt(null, state, world, pos);
+            world.setBlockAndUpdate(pos,
+                    Block.pushEntitiesUp(state, Blocks.DIRT.defaultBlockState(), world, pos));
         }
 
         // Não chamamos o super.randomTick() para que a lógica vanilla de água não rode!
