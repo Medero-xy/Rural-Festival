@@ -14,7 +14,9 @@ import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.packs.PackType;
+import com.medero.rural.festival.client.ClientClimate;
 import com.medero.rural.festival.client.colormap.SeasonColormapLoader;
+import com.medero.rural.festival.client.sky.WeatherSky;
 import com.medero.rural.festival.world.SeasonClimateManager;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -32,6 +34,9 @@ public class RuralFestivalClient implements ClientModInitializer {
 
 
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new SeasonColormapLoader());
+
+        ClientClimate.register();
+        WeatherSky.register();
 
         // Verifica a cada tick se a estação mudou
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

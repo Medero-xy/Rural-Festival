@@ -1,5 +1,6 @@
 package com.medero.rural.festival.item;
 
+import com.medero.rural.festival.world.DailyFarmingManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -70,6 +71,7 @@ public class WateringCanItem extends Item {
 
         if (!world.isClientSide()) {
             world.setBlock(farmlandPos, farmlandState.setValue(FarmlandBlock.MOISTURE, 7), 3);
+            DailyFarmingManager.trackFarmland((ServerLevel) world, farmlandPos);
             world.playSound(null, farmlandPos, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1.0f, 1.0f);
 
             if (player != null && !player.isCreative()) {

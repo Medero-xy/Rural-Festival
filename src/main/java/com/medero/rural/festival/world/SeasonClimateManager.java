@@ -13,7 +13,11 @@ public class SeasonClimateManager {
 
     // Frio suficiente para nevar? Os últimos dias do outono contam como inverno
     public static boolean isColdEnoughToSnow(Level world, BlockPos pos) {
-        Season season = SeasonManager.isLateAutumn(world) ? Season.WINTER : SeasonManager.getCurrentSeason(world);
+        return isColdEnoughToSnow(world, pos, SeasonManager.getCurrentDay(world));
+    }
+
+    public static boolean isColdEnoughToSnow(Level world, BlockPos pos, long day) {
+        Season season = SeasonManager.isLateAutumn(day) ? Season.WINTER : SeasonManager.getSeasonOfDay(day);
         float baseTemperature = world.getBiome(pos).value().getBaseTemperature();
         return baseTemperature + getSeasonTemperatureOffset(world, pos, season) <= 0.15f;
     }

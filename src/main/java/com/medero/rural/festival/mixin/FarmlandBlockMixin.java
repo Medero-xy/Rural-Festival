@@ -1,6 +1,7 @@
 package com.medero.rural.festival.mixin;
 
 import com.medero.rural.festival.RuralFestival;
+import com.medero.rural.festival.world.DailyFarmingManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LevelReader;
@@ -44,6 +45,9 @@ public class FarmlandBlockMixin {
                 world.setBlock(pos, state.setValue(FarmlandBlock.MOISTURE, 7), 2);
             }
         }
+
+        // Toda terra arada entra na conta da virada do dia
+        DailyFarmingManager.trackFarmland(world, pos);
 
         ci.cancel();
         }

@@ -1,5 +1,7 @@
 package com.medero.rural.festival;
 
+import com.medero.rural.festival.climate.ClimateMap;
+import com.medero.rural.festival.commands.ClimateCommand;
 import com.medero.rural.festival.commands.SeasonCommand;
 import com.medero.rural.festival.commands.YearCommand;
 import com.medero.rural.festival.season.Season;
@@ -39,7 +41,9 @@ public class RuralFestival implements ModInitializer {
 
 		SeasonalLeafLitterSpawner.register();
 		VanillaLeafLitterRemoval.register();
+		ClimateMap.register();
 		SeasonWeatherManager.register();
+		ClimateCommand.register();
 		SeasonCommand.register();
 		YearCommand.register();
 		SeasonSleepManager.register();

@@ -4,12 +4,16 @@
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
 		"BiomeWeatherMixin",
+		"CropBlockMixin",
 		"FarmlandBlockMixin",
+		"LevelMixin",
+		"ServerLevelMixin",
 		"SnowAndIceMeltMixin"
 	],
 	"client": [
 		"client.BiomeColorMixin",
-		"client.BiomeVisualWeatherMixin"
+		"client.BiomeVisualWeatherMixin",
+		"client.CloudRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

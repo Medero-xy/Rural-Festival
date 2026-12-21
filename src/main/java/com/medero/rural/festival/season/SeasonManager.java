@@ -9,29 +9,40 @@ public class SeasonManager {
 
     public static Season clientSeason = null; // Memória do cliente
 
+    // ------------------ HOJE ------------------
+
     public static Season getCurrentSeason(Level world) {
-        long timeOfDay = TimeUtil.getDayTime(world);
-        long currentMinecraftDay = timeOfDay / 24000L;
-
-        int yearLength = DAYS_PER_SEASON * 4;
-        long dayOfYear = currentMinecraftDay % yearLength;
-
-
-        int seasonIndex = (int) (dayOfYear / DAYS_PER_SEASON);
-        return Season.values()[seasonIndex];
+        return getSeasonOfDay(getCurrentDay(world));
     }
 
     public static int getDayOfSeason(Level world) {
-        long timeOfDay = TimeUtil.getDayTime(world);
-        long currentMinecraftDay = timeOfDay / 24000L;
+        return getDayOfSeason(getCurrentDay(world));
+    }
 
-        int yearLength = DAYS_PER_SEASON * 4;
-        return (int) ((currentMinecraftDay % yearLength) % DAYS_PER_SEASON) + 1;
+    public static boolean isLateAutumn(Level world) {
+        return isLateAutumn(getCurrentDay(world));
+    }
+
+    /** Dias completos desde o início do mundo. */
+    public static long getCurrentDay(Level world) {
+        return TimeUtil.getDayTime(world) / 24000L;
+    }
+
+    // ------------------ QUALQUER DIA ------------------
+
+    public static Season getSeasonOfDay(long day) {
+        long dayOfYear = Math.floorMod(day, DAYS_PER_SEASON * 4L);
+        return Season.values()[(int) (dayOfYear / DAYS_PER_SEASON)];
+    }
+
+    /** Dia da estação, de 1 a 30. */
+    public static int getDayOfSeason(long day) {
+        return (int) Math.floorMod(day, (long) DAYS_PER_SEASON) + 1;
     }
 
     // Verdadeiro nos últimos 3 dias do outono (28, 29 e 30)
-    public static boolean isLateAutumn(Level world) {
-        return getCurrentSeason(world) == Season.AUTUMN
-                && getDayOfSeason(world) > DAYS_PER_SEASON - LATE_AUTUMN_DAYS;
+    public static boolean isLateAutumn(long day) {
+        return getSeasonOfDay(day) == Season.AUTUMN
+                && getDayOfSeason(day) > DAYS_PER_SEASON - LATE_AUTUMN_DAYS;
     }
 }
