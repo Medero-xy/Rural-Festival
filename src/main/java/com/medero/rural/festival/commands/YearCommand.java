@@ -1,9 +1,11 @@
 package com.medero.rural.festival.commands;
 
 import com.medero.rural.festival.season.SeasonManager;
+import com.medero.rural.festival.season.TimeUtil;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -25,7 +27,7 @@ public class YearCommand {
                     })
                     // Subcomando: /year set <valor> (Apenas OP nível 2)
                     .then(Commands.literal("set")
-                            .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                            .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                             // Definimos o mínimo como 1. O Ano 1 é o início do mundo (Tempo 0 do Minecraft).
                             .then(Commands.argument("value", IntegerArgumentType.integer(1))
                                     .executes(context -> {
@@ -48,7 +50,7 @@ public class YearCommand {
      * Calcula o ano atual baseado no tempo total do mundo.
      */
     public static long calculateCurrentYear(ServerLevel world) {
-        long totalDays = world.getDayTime() / 24000L;
+        long totalDays = TimeUtil.getDayTime(world) / 24000L;
         int daysPerYear = SeasonManager.DAYS_PER_SEASON * 4;
 
         // Se estamos no dia 0, a divisão dá 0. Somamos 1 para ser o "Ano 1".
@@ -59,7 +61,7 @@ public class YearCommand {
      * Altera o tempo do mundo para bater com o ano desejado, mantendo a estação e o dia atual intactos.
      */
     private static void setYear(ServerLevel world, int targetYear) {
-        long currentTime = world.getDayTime();
+        long currentTime = TimeUtil.getDayTime(world);
         long timeInDay = currentTime % 24000L; // Mantém a hora exata (manhã, tarde, etc)
         long totalDays = currentTime / 24000L; // Dias totais passados
 
@@ -76,6 +78,6 @@ public class YearCommand {
         long targetTimeTicks = (targetTotalDays * 24000L) + timeInDay;
 
         // Define o novo tempo no mundo
-        world.setDayTime(targetTimeTicks);
+        TimeUtil.setDayTime(world, targetTimeTicks);
     }
 }

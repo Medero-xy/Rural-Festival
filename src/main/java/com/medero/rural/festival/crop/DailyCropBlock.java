@@ -30,8 +30,8 @@ public abstract class DailyCropBlock extends CropBlock implements DailyGrowableC
         }
 
         BlockState soilState = world.getBlockState(pos.below());
-        return soilState.hasProperty(net.minecraft.world.level.block.FarmBlock.MOISTURE)
-                && soilState.getValue(net.minecraft.world.level.block.FarmBlock.MOISTURE) > 0;
+        return soilState.hasProperty(net.minecraft.world.level.block.FarmlandBlock.MOISTURE)
+                && soilState.getValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE) > 0;
     }
 
     @Override

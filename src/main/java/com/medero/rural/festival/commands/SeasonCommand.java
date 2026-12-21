@@ -6,6 +6,7 @@ import com.medero.rural.festival.season.TimeUtil;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -31,7 +32,7 @@ public class SeasonCommand {
             for (Season season : Season.values()) {
                 seasonCmd.then(Commands.literal(season.name().toLowerCase())
                         // REQUISITO: Apenas Nível 2 (OP) pode alterar a estação
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 
                         // Executa se não passar o dia (assume dia 1)
                         .executes(context -> executeSeasonChange(context.getSource(), season, 1))

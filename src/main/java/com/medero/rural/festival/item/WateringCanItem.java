@@ -42,14 +42,14 @@ public class WateringCanItem extends Item {
         BlockPos farmlandPos = clickedPos;
         BlockState farmlandState = clickedState;
 
-        if (!(clickedState.getBlock() instanceof FarmBlock)) {
+        if (!(clickedState.getBlock() instanceof FarmlandBlock)) {
             if (clickedState.getBlock() instanceof CropBlock
                     || clickedState.getBlock() instanceof StemBlock
                     || clickedState.getBlock() instanceof AttachedStemBlock) {
                 BlockPos belowPos = clickedPos.below();
                 BlockState belowState = world.getBlockState(belowPos);
 
-                if (belowState.getBlock() instanceof FarmBlock) {
+                if (belowState.getBlock() instanceof FarmlandBlock) {
                     farmlandPos = belowPos;
                     farmlandState = belowState;
                 } else {
@@ -60,16 +60,16 @@ public class WateringCanItem extends Item {
             }
         }
 
-        if (!farmlandState.hasProperty(FarmBlock.MOISTURE)) {
+        if (!farmlandState.hasProperty(FarmlandBlock.MOISTURE)) {
             return InteractionResult.PASS;
         }
 
-        if (farmlandState.getValue(FarmBlock.MOISTURE) >= 7) {
+        if (farmlandState.getValue(FarmlandBlock.MOISTURE) >= 7) {
             return InteractionResult.PASS;
         }
 
         if (!world.isClientSide()) {
-            world.setBlock(farmlandPos, farmlandState.setValue(FarmBlock.MOISTURE, 7), 3);
+            world.setBlock(farmlandPos, farmlandState.setValue(FarmlandBlock.MOISTURE, 7), 3);
             world.playSound(null, farmlandPos, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1.0f, 1.0f);
 
             if (player != null && !player.isCreative()) {
