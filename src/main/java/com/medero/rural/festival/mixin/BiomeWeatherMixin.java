@@ -76,7 +76,7 @@ public abstract class BiomeWeatherMixin {
     private void injectSeasonSnow(LevelReader worldView, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
         if (worldView instanceof Level world) {
             // Se está frio o suficiente para nevar...
-            if (SeasonClimateManager.getEffectiveTemperature(world, pos) <= 0.15f) {
+            if (SeasonClimateManager.isColdEnoughToSnow(world, pos)) {
 
                 // Regras Vanilla de altura e luz
                 if (!world.isOutsideBuildHeight(pos.getY()) && world.getBrightness(LightLayer.BLOCK, pos) < 10) {

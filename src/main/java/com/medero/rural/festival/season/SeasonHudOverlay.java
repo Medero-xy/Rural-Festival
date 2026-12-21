@@ -1,15 +1,15 @@
 package com.medero.rural.festival.season;
 
-import net.minecraft.client.DeltaTracker;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiPipeline;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
-import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.resources.Identifier;
 
-public class SeasonHudOverlay {
+public class SeasonHudOverlay implements HudElement {
 
-    public static void render(GuiGraphicsExtractor drawContext, DeltaTracker tickCounter) {
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor drawContext) {
         Minecraft client = Minecraft.getInstance();
         if (client == null || client.level == null) return;
 

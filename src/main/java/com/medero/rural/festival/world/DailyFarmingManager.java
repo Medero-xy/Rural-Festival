@@ -1,5 +1,6 @@
 package com.medero.rural.festival.world;
 
+import com.medero.rural.festival.season.TimeUtil;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -21,7 +22,7 @@ public class DailyFarmingManager {
     private static final Map<String, Long> LAST_PROCESSED_DAY = new HashMap<>();
 
     public static void register() {
-        ServerTickEvents.END_WORLD_TICK.register(DailyFarmingManager::onEndWorldTick);
+        ServerTickEvents.END_LEVEL_TICK.register(DailyFarmingManager::onEndWorldTick);
     }
 
     private static void onEndWorldTick(ServerLevel world) {
@@ -29,7 +30,7 @@ public class DailyFarmingManager {
             return;
         }
 
-        long currentDay = world.getDayTime() / 24000L;
+        long currentDay = TimeUtil.getDayTime(world) / 24000L;
         String worldKey = world.dimension().identifier().toString();
 
         Long lastProcessedDay = LAST_PROCESSED_DAY.get(worldKey);

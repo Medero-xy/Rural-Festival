@@ -27,7 +27,7 @@ public abstract class BiomeVisualWeatherMixin {
                 // Isso garante que QUALQUER bloco do Minecraft que decida desenhar clima (seja perto ou longe do jogador)
                 // vai desenhar Neve em vez de Chuva. Biomas que não têm clima (Savana/Deserto) já barram o clima em outro método,
                 // então forçar a temperatura aqui não fará chover na Savana, apenas forçará a chuva da Floresta vizinha a virar Neve.
-                if (currentSeason == Season.WINTER) {
+                if (currentSeason == Season.WINTER || SeasonManager.isLateAutumn(Minecraft.getInstance().level)) {
                     cir.setReturnValue(-0.75f);
                 }
             }

@@ -11,8 +11,18 @@ import net.minecraft.world.level.biome.Biome;
 
 public class SeasonClimateManager {
 
+    // Frio suficiente para nevar? Os últimos dias do outono contam como inverno
+    public static boolean isColdEnoughToSnow(Level world, BlockPos pos) {
+        Season season = SeasonManager.isLateAutumn(world) ? Season.WINTER : SeasonManager.getCurrentSeason(world);
+        float baseTemperature = world.getBiome(pos).value().getBaseTemperature();
+        return baseTemperature + getSeasonTemperatureOffset(world, pos, season) <= 0.15f;
+    }
+
     public static float getSeasonTemperatureOffset(Level world, BlockPos pos) {
-        Season season = SeasonManager.getCurrentSeason(world);
+        return getSeasonTemperatureOffset(world, pos, SeasonManager.getCurrentSeason(world));
+    }
+
+    private static float getSeasonTemperatureOffset(Level world, BlockPos pos, Season season) {
         Holder<Biome> biomeEntry = world.getBiome(pos);
 
         // Tropical (Jungle): Estável o ano todo. Nenhuma alteração.

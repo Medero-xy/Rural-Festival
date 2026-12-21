@@ -2,7 +2,7 @@ package com.medero.rural.festival.commands;
 
 import com.medero.rural.festival.season.SeasonManager;
 import com.medero.rural.festival.season.TimeUtil;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandPermissionLevels;
@@ -29,10 +29,10 @@ public class YearCommand {
                     .then(Commands.literal("set")
                             .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                             // Definimos o mínimo como 1. O Ano 1 é o início do mundo (Tempo 0 do Minecraft).
-                            .then(Commands.argument("value", IntegerArgumentType.integer(1))
+                            .then(Commands.argument("value", IntegerArgument.integer(1))
                                     .executes(context -> {
                                         ServerLevel world = context.getSource().getLevel();
-                                        int targetYear = IntegerArgumentType.getInteger(context, "value");
+                                        int targetYear = IntegerArgument.getInteger(context, "value");
 
                                         setYear(world, targetYear);
 

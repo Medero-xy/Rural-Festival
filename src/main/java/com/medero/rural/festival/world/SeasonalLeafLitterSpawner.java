@@ -24,7 +24,7 @@ public class SeasonalLeafLitterSpawner {
     private static final int MIN_SUMMER_DAY = 23;
 
     public static void register() {
-        ServerTickEvents.END_WORLD_TICK.register(world -> {
+        ServerTickEvents.END_LEVEL_TICK.register(world -> {
             if (world.getGameTime() % TICK_INTERVAL != 0) {
                 return;
             }
@@ -53,8 +53,8 @@ public class SeasonalLeafLitterSpawner {
         ChunkPos center = player.chunkPosition();
 
         for (int i = 0; i < ATTEMPTS_PER_PLAYER; i++) {
-            int chunkX = center.x + random.nextIntBetweenInclusive(-simulationDistance, simulationDistance);
-            int chunkZ = center.z + random.nextIntBetweenInclusive(-simulationDistance, simulationDistance);
+            int chunkX = center.x() + random.nextIntBetweenInclusive(-simulationDistance, simulationDistance);
+            int chunkZ = center.z() + random.nextIntBetweenInclusive(-simulationDistance, simulationDistance);
 
             if (!world.hasChunk(chunkX, chunkZ)) {
                 continue;

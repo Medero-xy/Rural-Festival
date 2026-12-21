@@ -3,7 +3,7 @@ package com.medero.rural.festival.commands;
 import com.medero.rural.festival.season.Season;
 import com.medero.rural.festival.season.SeasonManager; // Importe seu SeasonManager
 import com.medero.rural.festival.season.TimeUtil;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandPermissionLevels;
@@ -38,8 +38,8 @@ public class SeasonCommand {
                         .executes(context -> executeSeasonChange(context.getSource(), season, 1))
 
                         // Executa se passar o dia
-                        .then(Commands.argument("day", IntegerArgumentType.integer(1, SeasonManager.DAYS_PER_SEASON))
-                                .executes(context -> executeSeasonChange(context.getSource(), season, IntegerArgumentType.getInteger(context, "day")))
+                        .then(Commands.argument("day", IntegerArgument.integer(1, SeasonManager.DAYS_PER_SEASON))
+                                .executes(context -> executeSeasonChange(context.getSource(), season, IntegerArgument.getInteger(context, "day")))
                         )
                 );
             }

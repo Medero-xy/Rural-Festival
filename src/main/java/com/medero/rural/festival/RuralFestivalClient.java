@@ -34,23 +34,21 @@ public class RuralFestivalClient implements ClientModInitializer {
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new SeasonColormapLoader());
 
         // Verifica a cada tick se a estação mudou
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.level != null) {
-                Season currentRealSeason = com.medero.rural.festival.season.SeasonManager.getCurrentSeason(client.level);
-                if (com.medero.rural.festival.season.SeasonManager.clientSeason == null) {
-                    com.medero.rural.festival.season.SeasonManager.clientSeason = currentRealSeason;
-                } else if (com.medero.rural.festival.season.SeasonManager.clientSeason != currentRealSeason) {
-                    com.medero.rural.festival.season.SeasonManager.clientSeason = currentRealSeason;
-                    if (client.levelRenderer != null) {
-                        client.levelRenderer.invalidateCompiledGeometry(
-                                client.level,
-                                client.options,
-                                client.gameRenderer.mainCamera(),
-                                client.getBlockColors());
-                    }
-                }
-            } else {
-                com.medero.rural.festival.season.SeasonManager.clientSeason = null;
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.level == null) {
+                SeasonManager.clientSeason = null;
+                return;
+            }
+
+            Season currentRealSeason = SeasonManager.getCurrentSeason(client.level);
+            if (SeasonManager.clientSeason == currentRealSeason) return;
+
+            boolean primeiraVez = SeasonManager.clientSeason == null;
+            SeasonManager.clientSeason = currentRealSeason;
+
+            if (!primeiraVez) {
+                client.level.clearTintCaches();       // esquece as cores da estação anterior
+                client.levelExtractor.allChanged();   // redesenha todos os chunks
             }
         });
 

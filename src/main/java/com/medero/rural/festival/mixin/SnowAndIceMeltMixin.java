@@ -23,7 +23,7 @@ public abstract class SnowAndIceMeltMixin {
         int day = SeasonManager.getDayOfSeason(world);
 
         // Descongela na Primavera inteira OU no Inverno a partir do dia 29
-        boolean shouldMelt = season == Season.SPRING || (season == Season.WINTER && day >= 29);
+        boolean shouldMelt = season == Season.SPRING || season == Season.SUMMER || (season == Season.WINTER && day >= 29);
 
         if (shouldMelt) {
             // Damos 50% de chance de derreter instantaneamente quando o bloco receber um tick.
