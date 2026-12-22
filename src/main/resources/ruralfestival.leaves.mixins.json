@@ -1,0 +1,11 @@
+{
+	"required": false,
+	"package": "com.medero.rural.festival.mixin.client",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"FallingLeavesMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}
