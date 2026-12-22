@@ -8,7 +8,7 @@ public record CloudShape(int seed, double time, double rainLimit, double stormGa
 
     /** Peso da nuvem: abaixo de 0 é céu limpo, a partir de RAINING chove, perto de 1 é tempestade. */
     public static final double RAINING = 0.46;
-    private static final double STORMY = 0.82;
+    public static final double STORMY = 0.82;
     private static final double CLOUDY_MARGIN = 0.11;
 
     // Nuvens de tempo bom

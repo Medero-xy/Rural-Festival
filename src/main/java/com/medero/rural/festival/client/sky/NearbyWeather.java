@@ -2,6 +2,7 @@ package com.medero.rural.festival.client.sky;
 
 import com.medero.rural.festival.climate.ClimateMap;
 import com.medero.rural.festival.climate.CloudShape;
+import com.medero.rural.festival.climate.Weather;
 import com.medero.rural.festival.world.SeasonClimateManager;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -26,6 +27,7 @@ final class NearbyWeather {
     final int[] ground = new int[SIZE * SIZE];
     final int[] cloudBase = new int[SIZE * SIZE];
     final int[] light = new int[SIZE * SIZE];
+    final float[] heavy = new float[SIZE * SIZE];  // 0 = chuva fraca na borda, 0.5 = miolo da chuva, 1 = tempestade
     int centerX, centerZ, radius;
     boolean ready;
 
@@ -60,7 +62,8 @@ final class NearbyWeather {
                 int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, columnX, columnZ);
                 BlockPos pos = new BlockPos(columnX, Math.max(top, eyeY), columnZ);
                 ground[i] = top;
-                kind[i] = (byte) precipitation(level, pos, columnX, columnZ);
+                Weather weather = ClimateMap.at(level, columnX + 0.5, columnZ + 0.5);
+                kind[i] = (byte) precipitation(level, pos, weather);
                 if (kind[i] == NONE) {
                     continue;
                 }
@@ -68,14 +71,27 @@ final class NearbyWeather {
                 CloudShape.Cell cloud = mesh == null ? null
                         : mesh.cellAt(columnX + 0.5 - sky.driftX(time), columnZ + 0.5 - sky.driftZ(time));
                 cloudBase[i] = cloud == null ? NO_CLOUD : cloud.bottom();
+                heavy[i] = heaviness(weather, cloud);
             }
         }
         ready = true;
     }
 
+    // Tempestade é 1; na chuva comum vai de 0 na borda a 0.5 no miolo, pelo peso da nuvem em cima
+    private static float heaviness(Weather weather, CloudShape.Cell cloud) {
+        if (weather == Weather.STORM) {
+            return 1;
+        }
+        if (cloud == null) {
+            return 0.25f;
+        }
+        double inside = (cloud.weight() - CloudShape.RAINING) / (CloudShape.STORMY - CloudShape.RAINING);
+        return (float) Math.clamp(inside, 0.0, 1.0) * 0.5f;
+    }
+
     // Chuva, neve ou nada, igual ao que o servidor usa para regar e cobrir de neve
-    private static int precipitation(ClientLevel level, BlockPos pos, int x, int z) {
-        if (!ClimateMap.at(level, x + 0.5, z + 0.5).isWet()) {
+    private static int precipitation(ClientLevel level, BlockPos pos, Weather weather) {
+        if (!weather.isWet()) {
             return NONE;
         }
         if (level.getPrecipitationAt(pos) == Biome.Precipitation.NONE) {

@@ -1,7 +1,6 @@
 package com.medero.rural.festival.mixin;
 
-import com.medero.rural.festival.season.Season;
-import com.medero.rural.festival.season.SeasonManager;
+import com.medero.rural.festival.world.SeasonClimateManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -19,13 +18,9 @@ public abstract class SnowAndIceMeltMixin {
 
     @Inject(method = "randomTick", at = @At("HEAD"), cancellable = true)
     private void forceSeasonalMelt(BlockState state, ServerLevel world, BlockPos pos, RandomSource random, CallbackInfo ci) {
-        Season season = SeasonManager.getCurrentSeason(world);
-        int day = SeasonManager.getDayOfSeason(world);
-
-        // Descongela na Primavera inteira OU no Inverno a partir do dia 29
-        boolean shouldMelt = season == Season.SPRING || season == Season.SUMMER || (season == Season.WINTER && day >= 29);
-
-        if (shouldMelt) {
+        // Descongela na primavera, no verão e no fim do inverno, mas só onde está quente:
+        // picos gelados, geleiras e o alto das montanhas continuam congelados
+        if (SeasonClimateManager.shouldThaw(world, pos)) {
             // Damos 50% de chance de derreter instantaneamente quando o bloco receber um tick.
             // Isso faz o descongelamento ser muito mais perceptível e rápido!
             if (random.nextInt(2) == 0) {

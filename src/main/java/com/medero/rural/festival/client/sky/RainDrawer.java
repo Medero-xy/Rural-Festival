@@ -18,8 +18,11 @@ record RainDrawer(NearbyWeather columns, double camX, double camY, double camZ, 
     private static final float SNOW_LEAN = 2.0f;     // a neve é leve e o vento a leva mais
 
     // A chuva do Medero é fraquinha: riscos finos e quase transparentes. O jogo apaga o que tiver
-    // menos de 0.1 de opacidade, então perto ela fica em 0.3 e longe em 0.14.
-    private static final float RAIN_NEAR = 0.30f, RAIN_FAR = 0.14f;
+    // menos de 0.1 de opacidade. Na tempestade: 0.30 perto e 0.14 longe, com todas as colunas.
+    // Na chuva comum: mais transparente e só parte das colunas (40% na borda, 70% no miolo).
+    private static final float STORM_NEAR = 0.30f, STORM_FAR = 0.14f;
+    private static final float RAIN_NEAR = 0.20f, RAIN_FAR = 0.11f;
+    private static final float LIGHT_RAIN_COLUMNS = 0.4f;
 
     // O balanço que o shader do pacote dele fazia: um vai e vem lento (uns 15 segundos)
     // e um tremido rápido. Em blocos de lado por bloco de altura e em blocos.
@@ -56,7 +59,18 @@ record RainDrawer(NearbyWeather columns, double camX, double camY, double camZ, 
                 float random = (seed & 0xFFFF) / 65536f;
                 boolean isSnow = kind == NearbyWeather.SNOW;
                 float near = 1 - distance / maxDistance;
-                float alpha = isSnow ? near * 0.5f + 0.5f : RAIN_FAR + (RAIN_NEAR - RAIN_FAR) * near;
+                float alpha;
+                if (isSnow) {
+                    alpha = near * 0.5f + 0.5f;
+                } else {
+                    float heavy = columns.heavy[i];
+                    if (columnsShown(heavy) <= ((seed >>> 16) & 0xFFFF) / 65536f) {
+                        continue; // chuva comum: esta coluna fica sem chuva
+                    }
+                    float far = RAIN_FAR + (STORM_FAR - RAIN_FAR) * heavy;
+                    float close = RAIN_NEAR + (STORM_NEAR - RAIN_NEAR) * heavy;
+                    alpha = far + (close - far) * near;
+                }
 
                 // Quanto a textura já desceu: chuva cai rápido, neve devagar
                 float offset = isSnow
@@ -69,6 +83,11 @@ record RainDrawer(NearbyWeather columns, double camX, double camY, double camZ, 
                         isSnow ? 0 : sway, isSnow ? 0 : shimmer, alpha, columns.light[i]);
             }
         }
+    }
+
+    /** Quantas colunas têm chuva: 40% na chuva fraca, todas na tempestade. */
+    static float columnsShown(float heavy) {
+        return LIGHT_RAIN_COLUMNS + (1 - LIGHT_RAIN_COLUMNS) * heavy;
     }
 
     // Um plano virado para a câmera, cortado onde a textura se repete

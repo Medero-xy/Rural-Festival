@@ -227,6 +227,7 @@ public final class WeatherSky {
                 range,
                 -view.m02(), -view.m12(), -view.m22(),
                 daylight(time),
+                sunset(time),
                 new CloudDrawer.Tint(camera.fogData.color.x(), camera.fogData.color.y(), camera.fogData.color.z()),
                 WeatherFog.extraStart(), WeatherFog.extraEnd(),
                 WeatherEffects.lean(client.level, partialTick),
@@ -309,17 +310,32 @@ public final class WeatherSky {
                 .build();
     }
 
-    /** Luz das nuvens: branca de dia, alaranjada no nascer e no pôr do sol, escura à noite. */
+    /** Luz das nuvens: branca de dia, um pouco quente no nascer e no pôr do sol, escura à noite. */
     static CloudDrawer.Tint daylight(double time) {
-        double day = time - 0.25 - Math.floor(time - 0.25);
-        double angle = (day * 2 + 0.5 - Math.cos(day * Math.PI) / 2) / 3 * 2 * Math.PI;
-        double height = Math.cos(angle); // altura do sol: 1 ao meio-dia, -1 à meia-noite
+        double height = Math.cos(sunAngle(time)); // altura do sol: 1 ao meio-dia, -1 à meia-noite
         float light = (float) Math.clamp(height * 2 + 0.5, 0.0, 1.0);
         float warmth = (float) Math.pow(Math.max(0, 1 - Math.abs(height) / 0.4), 1.5);
         return new CloudDrawer.Tint(
-                Math.min(1, light * 0.90f + 0.10f + warmth * 0.32f),
-                light * 0.90f + 0.10f + warmth * 0.08f,
-                light * 0.85f + 0.15f - warmth * 0.06f
+                Math.min(1, light * 0.90f + 0.10f + warmth * 0.12f),
+                light * 0.90f + 0.10f + warmth * 0.03f,
+                light * 0.85f + 0.15f - warmth * 0.02f
         );
+    }
+
+    /**
+     * Cores do entardecer e do amanhecer: forte com o sol perto do horizonte (um pouco antes e
+     * depois dele), nada com o sol alto ou de madrugada. O sol nasce no leste (+x) e se põe no oeste.
+     */
+    static CloudDrawer.Sunset sunset(double time) {
+        double angle = sunAngle(time);
+        double height = Math.cos(angle);
+        float amount = (float) Math.pow(Math.max(0, 1 - Math.abs(height + 0.04) / 0.5), 1.1);
+        return new CloudDrawer.Sunset(amount, (float) -Math.sin(angle));
+    }
+
+    // O mesmo ângulo do sol que o Minecraft usa (0 ao meio-dia)
+    private static double sunAngle(double time) {
+        double day = time - 0.25 - Math.floor(time - 0.25);
+        return (day * 2 + 0.5 - Math.cos(day * Math.PI) / 2) / 3 * 2 * Math.PI;
     }
 }

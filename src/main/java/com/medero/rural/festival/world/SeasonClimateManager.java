@@ -18,8 +18,43 @@ public class SeasonClimateManager {
 
     public static boolean isColdEnoughToSnow(Level world, BlockPos pos, long day) {
         Season season = SeasonManager.isLateAutumn(day) ? Season.WINTER : SeasonManager.getSeasonOfDay(day);
+        return isColdIn(world, pos, season);
+    }
+
+    /** Frio suficiente para nevar (e para a neve e o gelo não derreterem) nesta estação? */
+    public static boolean isColdIn(Level world, BlockPos pos, Season season) {
+        return temperatureAt(world, pos, season) <= SNOW_POINT;
+    }
+
+    public static final float SNOW_POINT = 0.15f;
+
+    /** Temperatura aqui: a do bioma, mais a da estação, e mais frio no alto das montanhas. */
+    public static float temperatureAt(Level world, BlockPos pos, Season season) {
         float baseTemperature = world.getBiome(pos).value().getBaseTemperature();
-        return baseTemperature + getSeasonTemperatureOffset(world, pos, season) <= 0.15f;
+        return baseTemperature + getSeasonTemperatureOffset(world, pos, season) - altitudeCooling(world, pos);
+    }
+
+    // Como no Minecraft: a partir de 17 blocos acima do mar, esfria 0.05 a cada 40 blocos.
+    // Assim o topo das montanhas guarda neve mesmo fora do inverno.
+    private static float altitudeCooling(Level world, BlockPos pos) {
+        int start = world.getSeaLevel() + 17;
+        return pos.getY() > start ? (pos.getY() - start) * 0.05f / 40f : 0;
+    }
+
+    /**
+     * A neve e o gelo derretem aqui agora? Só na primavera, no verão e no fim do inverno (dia 29
+     * em diante, que já conta como primavera), e só onde está quente. Picos gelados, geleiras e
+     * biomas de neve que continuam frios na estação ficam congelados.
+     */
+    public static boolean shouldThaw(Level world, BlockPos pos) {
+        Season season = SeasonManager.getCurrentSeason(world);
+        int day = SeasonManager.getDayOfSeason(world);
+        Season felt = switch (season) {
+            case SPRING, SUMMER -> season;
+            case WINTER -> day >= 29 ? Season.SPRING : null;
+            case AUTUMN -> null;
+        };
+        return felt != null && !isColdIn(world, pos, felt);
     }
 
     public static float getSeasonTemperatureOffset(Level world, BlockPos pos) {
@@ -65,9 +100,7 @@ public class SeasonClimateManager {
     }
 
     public static float getEffectiveTemperature(Level world, BlockPos pos) {
-        int seaLevel = world.getSeaLevel();
-        float baseTemperature = world.getBiome(pos).value().getBaseTemperature();
-        return baseTemperature + getSeasonTemperatureOffset(world, pos);
+        return temperatureAt(world, pos, SeasonManager.getCurrentSeason(world));
     }
 
     public static boolean canSeasonallySnow(Level world, BlockPos pos) {

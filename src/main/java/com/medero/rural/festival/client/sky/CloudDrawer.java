@@ -9,11 +9,26 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
  */
 public record CloudDrawer(CloudMesh mesh, float x, float y, float z, float range,
                           float forwardX, float forwardY, float forwardZ,
-                          Tint light, Tint fog, float fogStart, float fogEnd, float[] lean, float time) {
+                          Tint light, Sunset sun, Tint fog, float fogStart, float fogEnd, float[] lean, float time) {
 
     /** Uma cor: a luz do dia ou a névoa do horizonte. */
     public record Tint(float red, float green, float blue) {
     }
+
+    /**
+     * O sol baixo no nascer e no pôr do sol: quanto ele pinta as nuvens (0 a 1) e de que lado está
+     * (+1 no leste de manhã, -1 no oeste à tarde).
+     */
+    public record Sunset(float amount, float sunX) {
+        public static final Sunset NONE = new Sunset(0, 0);
+    }
+
+    // Cores do pôr do sol, multiplicando a cor da nuvem: o lado na sombra fica arroxeado, o meio
+    // rosado e o lado virado para o sol laranja-dourado
+    private static final float[] SHADE = {0.86f, 0.66f, 0.98f};
+    private static final float[] MIDDLE = {1.34f, 0.88f, 0.90f};
+    private static final float[] LIT = {1.75f, 1.08f, 0.62f};
+    private static final float TOP_FACING = 0.3f, BOTTOM_FACING = -0.8f;
 
     // Luz de cada lado do bloco
     private static final float TOP = 1.2f, EAST_WEST = 0.94f, NORTH_SOUTH = 0.86f, BOTTOM = 0.76f;
@@ -37,54 +52,70 @@ public record CloudDrawer(CloudMesh mesh, float x, float y, float z, float range
             if (alpha <= 0.01f || isBehindCamera((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2, box.size() + y2 - y1)) {
                 continue;
             }
+            float toward = towardSun((x1 + x2) / 2, (z1 + z2) / 2);
 
             // Só os lados virados para a câmera
             if (y2 < 0) {
-                int color = color(box, TOP, alpha, misty);
+                int color = color(box, TOP, alpha, misty, glow(TOP_FACING, toward));
                 vertex(buffer, x1, y2, z1, color);
                 vertex(buffer, x1, y2, z2, color);
                 vertex(buffer, x2, y2, z2, color);
                 vertex(buffer, x2, y2, z1, color);
             }
             if (y1 > 0) {
-                int color = color(box, BOTTOM, alpha, misty);
+                int color = color(box, BOTTOM, alpha, misty, glow(BOTTOM_FACING, toward));
                 vertex(buffer, x2, y1, z1, color);
                 vertex(buffer, x2, y1, z2, color);
                 vertex(buffer, x1, y1, z2, color);
                 vertex(buffer, x1, y1, z1, color);
             }
-            if (z1 > 0) side(buffer, box, box.north(), x1, z1, x2, z1, NORTH_SOUTH, alpha, misty);
-            if (z2 < 0) side(buffer, box, box.south(), x2, z2, x1, z2, NORTH_SOUTH, alpha, misty);
-            if (x1 > 0) side(buffer, box, box.west(), x1, z2, x1, z1, EAST_WEST, alpha, misty);
-            if (x2 < 0) side(buffer, box, box.east(), x2, z1, x2, z2, EAST_WEST, alpha, misty);
+            if (z1 > 0) side(buffer, box, box.north(), x1, z1, x2, z1, NORTH_SOUTH, alpha, misty, 0, toward);
+            if (z2 < 0) side(buffer, box, box.south(), x2, z2, x1, z2, NORTH_SOUTH, alpha, misty, 0, toward);
+            if (x1 > 0) side(buffer, box, box.west(), x1, z2, x1, z1, EAST_WEST, alpha, misty, -sun.sunX(), toward);
+            if (x2 < 0) side(buffer, box, box.east(), x2, z1, x2, z2, EAST_WEST, alpha, misty, sun.sunX(), toward);
         }
+    }
+
+    // As nuvens do lado do sol ficam mais douradas, as do lado oposto mais rosadas (-1 a 1)
+    private float towardSun(float dx, float dz) {
+        float distance = distance(dx, dz);
+        return distance < 1 ? 0 : dx / distance * sun.sunX();
+    }
+
+    // Quanto a face recebe o sol baixo: 0 na sombra, 0.5 de lado, 1 de frente para o sol
+    private static float glow(float facing, float toward) {
+        return Math.clamp(0.5f + 0.4f * facing + 0.3f * toward, 0.0f, 1.0f);
     }
 
     // Desenha só a parte do lado que a nuvem vizinha não esconde
     private void side(VertexConsumer buffer, CloudMesh.Box box, CloudShape.Cell neighbor,
-                      float x1, float z1, float x2, float z2, float brightness, float alpha, float misty) {
+                      float x1, float z1, float x2, float z2, float brightness, float alpha, float misty,
+                      float facing, float toward) {
         CloudShape.Cell cell = box.cell();
+        float glow = glow(facing, toward), shadow = glow(BOTTOM_FACING, toward);
         boolean hidden = neighbor != null && neighbor.opacity() > cell.opacity() - 0.2f
                 && neighbor.top() > cell.bottom() && neighbor.bottom() < cell.top();
         if (!hidden) {
-            shadedWall(buffer, box, x1, z1, x2, z2, cell.bottom(), cell.top(), brightness, alpha, misty);
+            shadedWall(buffer, box, x1, z1, x2, z2, cell.bottom(), cell.top(), brightness, alpha, misty, glow, shadow);
             return;
         }
         if (neighbor.top() < cell.top()) {
-            shadedWall(buffer, box, x1, z1, x2, z2, neighbor.top(), cell.top(), brightness, alpha, misty);
+            shadedWall(buffer, box, x1, z1, x2, z2, neighbor.top(), cell.top(), brightness, alpha, misty, glow, shadow);
         }
         if (neighbor.bottom() > cell.bottom()) {
-            shadedWall(buffer, box, x1, z1, x2, z2, cell.bottom(), neighbor.bottom(), brightness, alpha, misty);
+            shadedWall(buffer, box, x1, z1, x2, z2, cell.bottom(), neighbor.bottom(), brightness, alpha, misty, glow, shadow);
         }
     }
 
-    // Os lados são mais escuros embaixo e clareiam conforme sobem
+    // Os lados são mais escuros embaixo e clareiam conforme sobem (no pôr do sol, de roxo para laranja)
     private void shadedWall(VertexConsumer buffer, CloudMesh.Box box, float x1, float z1, float x2, float z2,
-                            int from, int to, float brightness, float alpha, float misty) {
+                            int from, int to, float brightness, float alpha, float misty, float glow, float shadow) {
         int base = box.cell().bottom();
-        float low = mix(BOTTOM, brightness, Math.min(1, (from - base) / SHADED_HEIGHT));
-        float high = mix(BOTTOM, brightness, Math.min(1, (to - base) / SHADED_HEIGHT));
-        int lowColor = color(box, low, alpha, misty), highColor = color(box, high, alpha, misty);
+        float lowAmount = Math.min(1, (from - base) / SHADED_HEIGHT), highAmount = Math.min(1, (to - base) / SHADED_HEIGHT);
+        float low = mix(BOTTOM, brightness, lowAmount);
+        float high = mix(BOTTOM, brightness, highAmount);
+        int lowColor = color(box, low, alpha, misty, mix(shadow, glow, lowAmount));
+        int highColor = color(box, high, alpha, misty, mix(shadow, glow, highAmount));
         wall(buffer, x1, z1, x2, z2, y + from, y + to, lowColor, lowColor, highColor, highColor);
     }
 
@@ -186,11 +217,22 @@ public record CloudDrawer(CloudMesh mesh, float x, float y, float z, float range
         return Math.clamp((distance - fogStart) / (fogEnd - fogStart), 0.0f, 1.0f);
     }
 
-    private int color(CloudMesh.Box box, float brightness, float alpha, float misty) {
-        return argb(alpha,
-                mix(box.red() * brightness * light.red(), fog.red(), misty),
-                mix(box.green() * brightness * light.green(), fog.green(), misty),
-                mix(box.blue() * brightness * light.blue(), fog.blue(), misty));
+    private int color(CloudMesh.Box box, float brightness, float alpha, float misty, float glow) {
+        float red = box.red() * brightness * light.red();
+        float green = box.green() * brightness * light.green();
+        float blue = box.blue() * brightness * light.blue();
+        float amount = sun.amount();
+        if (amount > 0) {
+            red *= 1 + (sunset(0, glow) - 1) * amount;
+            green *= 1 + (sunset(1, glow) - 1) * amount;
+            blue *= 1 + (sunset(2, glow) - 1) * amount;
+        }
+        return argb(alpha, mix(red, fog.red(), misty), mix(green, fog.green(), misty), mix(blue, fog.blue(), misty));
+    }
+
+    // Sombra (0), meio (0.5) e lado do sol (1)
+    private static float sunset(int channel, float glow) {
+        return glow < 0.5f ? mix(SHADE[channel], MIDDLE[channel], glow * 2) : mix(MIDDLE[channel], LIT[channel], glow * 2 - 1);
     }
 
     private static int argb(float alpha, float red, float green, float blue) {
