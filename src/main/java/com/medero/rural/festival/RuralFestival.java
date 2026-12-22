@@ -46,7 +46,6 @@ public class RuralFestival implements ModInitializer {
 		ClimateCommand.register();
 		SeasonCommand.register();
 		YearCommand.register();
-		SeasonSleepManager.register();
 		RuralBlocks.initialize();  // Blocos primeiro!
 		//RuralItems.initialize();   // Itens depois!
 		DailyFarmingManager.register();

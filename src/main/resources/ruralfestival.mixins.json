@@ -3,6 +3,7 @@
 	"package": "com.medero.rural.festival.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
+		"BedRuleMixin",
 		"BiomeWeatherMixin",
 		"CropBlockMixin",
 		"FarmlandBlockMixin",
@@ -13,7 +14,10 @@
 	"client": [
 		"client.BiomeColorMixin",
 		"client.BiomeVisualWeatherMixin",
-		"client.CloudRendererMixin"
+		"client.ClientLevelMixin",
+		"client.CloudRendererMixin",
+		"client.FogRendererMixin",
+		"client.WeatherEffectRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
