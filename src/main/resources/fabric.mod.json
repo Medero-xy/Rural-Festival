@@ -20,6 +20,9 @@
 		],
 		"client": [
 			"com.medero.rural.festival.RuralFestivalClient"
+		],
+		"modmenu": [
+			"com.medero.rural.festival.client.ambiente.ModMenuEntry"
 		]
 	},
 	"mixins": [
@@ -31,5 +34,8 @@
 		"minecraft": "~26.4",
 		"java": ">=25",
 		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
 	}
 }

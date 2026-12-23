@@ -18,11 +18,10 @@ record RainDrawer(NearbyWeather columns, double camX, double camY, double camZ, 
     private static final float SNOW_LEAN = 2.0f;     // a neve é leve e o vento a leva mais
 
     // A chuva do Medero é fraquinha: riscos finos e quase transparentes. O jogo apaga o que tiver
-    // menos de 0.1 de opacidade. Na tempestade: 0.30 perto e 0.14 longe, com todas as colunas.
-    // Na chuva comum: mais transparente e só parte das colunas (40% na borda, 70% no miolo).
+    // menos de 0.1 de opacidade. Na tempestade: 0.30 perto e 0.14 longe. Na chuva comum um pouco
+    // mais transparente (para ficar igual à tempestade, ponha 0.30 e 0.14 aqui também).
     private static final float STORM_NEAR = 0.30f, STORM_FAR = 0.14f;
     private static final float RAIN_NEAR = 0.20f, RAIN_FAR = 0.11f;
-    private static final float LIGHT_RAIN_COLUMNS = 0.4f;
 
     // O balanço que o shader do pacote dele fazia: um vai e vem lento (uns 15 segundos)
     // e um tremido rápido. Em blocos de lado por bloco de altura e em blocos.
@@ -64,9 +63,6 @@ record RainDrawer(NearbyWeather columns, double camX, double camY, double camZ, 
                     alpha = near * 0.5f + 0.5f;
                 } else {
                     float heavy = columns.heavy[i];
-                    if (columnsShown(heavy) <= ((seed >>> 16) & 0xFFFF) / 65536f) {
-                        continue; // chuva comum: esta coluna fica sem chuva
-                    }
                     float far = RAIN_FAR + (STORM_FAR - RAIN_FAR) * heavy;
                     float close = RAIN_NEAR + (STORM_NEAR - RAIN_NEAR) * heavy;
                     alpha = far + (close - far) * near;
@@ -85,9 +81,9 @@ record RainDrawer(NearbyWeather columns, double camX, double camY, double camZ, 
         }
     }
 
-    /** Quantas colunas têm chuva: 40% na chuva fraca, todas na tempestade. */
-    static float columnsShown(float heavy) {
-        return LIGHT_RAIN_COLUMNS + (1 - LIGHT_RAIN_COLUMNS) * heavy;
+    /** Na chuva comum respinga menos: 40% na borda da chuva, todos na tempestade. */
+    static float splashChance(float heavy) {
+        return 0.4f + 0.6f * heavy;
     }
 
     // Um plano virado para a câmera, cortado onde a textura se repete

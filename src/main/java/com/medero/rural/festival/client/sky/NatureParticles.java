@@ -1,5 +1,8 @@
 package com.medero.rural.festival.client.sky;
 
+import com.medero.rural.festival.client.ambiente.Movers;
+import com.medero.rural.festival.client.colormap.SeasonColormapLoader;
+import com.medero.rural.festival.season.SeasonManager;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.core.BlockPos;
@@ -8,7 +11,9 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.LeafLitterBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -26,69 +31,101 @@ import java.util.Random;
  */
 final class NatureParticles {
 
+    // Limites: com partículas "Todas" e com "Reduzidas"
     static final int MAX_LEAVES = 4000, MAX_FLAKES = 6000;
+    static final int REDUCED_LEAVES = 1500, REDUCED_FLAKES = 2500;
+    static final int LOW_LEAVES = 700, LOW_FLAKES = 1200;
     private static final int MAX = MAX_LEAVES + MAX_FLAKES;
 
     // O Minecraft sorteia 667 blocos num raio de 16 e 667 num raio de 32 a cada tick para soltar
-    // partículas. Sorteamos metade e dobramos a chance: dá o mesmo tanto gastando menos.
-    private static final int SAMPLES = 333;
+    // partículas, quase todos colados no jogador. Aqui os raios são 24 e 40 (metade dos sorteios,
+    // com o dobro da chance), mais 1000 sorteios espalhados entre 24 e 48 blocos: as folhas nascem
+    // mais longe e as árvores distantes também soltam.
+    private static final int SAMPLES = 333, NEAR = 24, MIDDLE = 40, FAR_SAMPLES = 1000;
+    private static final int FAR_FROM = 24, FAR_TO = 48, FAR_HEIGHT = 24;
     private static final float CHANCE_SCALE = 2;
 
+    // Quebrando um bloco de folhas: quantas folhas caem e por quantos ticks elas atravessam as
+    // outras folhas (para sair de dentro da copa)
+    private static final int BREAK_LEAVES = 8;
+
     private static final int SNOW_RADIUS = 16, FLAKES_PER_TICK = 48;
-    private static final double REMOVE_DISTANCE = 48;
+    private static final double REMOVE_DISTANCE = 64;
     private static final float TWO_PI = (float) (Math.PI * 2);
 
-    // ------------------ FOLHA DE SPRITES (nature.png, 64x24, um quadrado de 8 px por sprite) ------------------
+    // ------------------ FOLHA DE SPRITES (nature.png, 64x32, um quadrado de 8 px por sprite) ------------------
+    // Linha 1: carvalho, bétula, acácia, mangue. Linha 2: azaleia, cerejeira, selva, folhas secas.
+    // Linha 3: pétala rosa, flores silvestres, flocos. Linha 4: pinheiro, carvalho-pálido, álamo.
 
+    // Linhas 5 e 6 (fase 1a): pegadas (desenhadas pelo Footprints) e pó.
     private static final class Sprite {
         static final int OAK_1 = 0, OAK_2 = 1, BIRCH_1 = 2, BIRCH_2 = 3, ACACIA_1 = 4, ACACIA_2 = 5,
                 MANGROVE_1 = 6, MANGROVE_2 = 7, AZALEA = 8, CHERRY = 9, CHERRY_1 = 10, JUNGLE = 11,
                 LITTER_1 = 12, LITTER_2 = 13, LITTER_3 = 14, LITTER_4 = 15, PINK_PETAL = 16,
-                WILDFLOWER_1 = 17, WILDFLOWER_2 = 18, FLAKE_1 = 19, FLAKE_2 = 20, FLAKE_3 = 21, FLAKE_4 = 22;
-        static final int[] SIZE = {5, 5, 5, 5, 3, 3, 7, 7, 5, 5, 5, 6, 5, 5, 5, 5, 1, 2, 2, 3, 3, 3, 3};
-        static final float SHEET_WIDTH = 64, SHEET_HEIGHT = 24;
+                WILDFLOWER_1 = 17, WILDFLOWER_2 = 18, FLAKE_1 = 19, FLAKE_2 = 20, FLAKE_3 = 21, FLAKE_4 = 22,
+                SPRUCE_1 = 24, SPRUCE_2 = 25, PALE_OAK_1 = 26, PALE_OAK_2 = 27, POPLAR_1 = 28, POPLAR_2 = 29,
+                POWDER_1 = 40, POWDER_2 = 41;
+        static final int[] SIZE = {5, 5, 5, 5, 3, 3, 7, 7, 5, 5, 5, 6, 5, 5, 5, 5, 1, 2, 2, 3, 3, 3, 3, 0,
+                5, 5, 5, 5, 5, 5, 0, 0,
+                5, 5, 3, 0, 3, 0, 3, 0,
+                1, 2};
+        static final float SHEET_WIDTH = 64, SHEET_HEIGHT = 64;
     }
 
-    // Cores fixas dos colormaps do pacote (as outras folhas usam a cor do bioma, que muda com a estação)
-    private static final int BIRCH_COLOR = 0x94B64F, MANGROVE_COLOR = 0x3F7533, DRY_COLOR = 0xA37146,
+    // Cores. As negativas são "a mesma cor que o bloco tem agora": a folhagem do bioma (carvalho,
+    // selva, acácia, carvalho-escuro), o colormap de bétula e as folhas secas, que mudam com a estação.
+    // As fixas são das árvores que o Minecraft pinta sempre igual.
+    private static final int FOLIAGE = -1, BIRCH = -2, DRY = -3;
+    private static final int MANGROVE_COLOR = 0x3F7533, SPRUCE_COLOR = 0x619961, PALE_OAK_COLOR = 0xA4AA9C,
+            RED_POPLAR = 0xC03A3A, ORANGE_POPLAR = 0xE8782A, YELLOW_POPLAR = 0xF2B43C,
             WHITE = 0xFFFFFF, SNOW_COLOR = 0xE6E6E6;
 
     // ------------------ TIPOS ------------------
 
-    private enum Motion { FALL, DRIFT, FLUTTER, SWIRL, RISE, WILDFLOWER, HOP, GROUND, FLOAT, SNOW }
+    private enum Motion { FALL, DRIFT, FLUTTER, SWIRL, RISE, WILDFLOWER, HOP, GROUND, FLOAT, SNOW, REST, KICK, POWDER }
 
     private enum Facing { CAMERA, FLAT, TUMBLE }
 
-    private static final int KILL = 1, FLOATS = 2, SPACED = 4;
+    // RESTS: ao chegar no chão fica deitada um tempo (se a opção "Folhas no chão" estiver ligada)
+    private static final int KILL = 1, FLOATS = 2, SPACED = 4, RESTS = 8;
     private static final int BELL = -1, SHRINK = -2; // outras curvas de tamanho além de "aparece e some"
 
     /** Cada partícula do pacote, com os números dos JSONs dele. */
     private enum Kind {
-        OAK(Motion.FALL, 256, 0.15625f, 5, 20, Facing.CAMERA, KILL | FLOATS | SPACED, 0, 0, Sprite.OAK_1, Sprite.OAK_2),
-        BIRCH(Motion.FALL, 256, 0.15625f, 5, 20, Facing.CAMERA, KILL | FLOATS | SPACED, 0, 0, Sprite.BIRCH_1, Sprite.BIRCH_2),
-        DARK_OAK(Motion.FALL, 320, 0.15625f, 5, 20, Facing.CAMERA, KILL | SPACED, 0, 0, Sprite.OAK_1, Sprite.OAK_2),
-        ACACIA_1(Motion.DRIFT, 300, 0.09375f, 5, 20, Facing.CAMERA, 0, 0.6f, 0.06f, Sprite.ACACIA_1),
-        ACACIA_2(Motion.DRIFT, 300, 0.09375f, 5, 20, Facing.CAMERA, 0, 0.6f, 0.04f, Sprite.ACACIA_2),
-        MANGROVE_1(Motion.DRIFT, 300, 0.21875f, 5, 20, Facing.CAMERA, 0, 1.2f, 0.06f, Sprite.MANGROVE_1),
-        MANGROVE_2(Motion.DRIFT, 300, 0.21875f, 5, 20, Facing.CAMERA, 0, 1.2f, 0.04f, Sprite.MANGROVE_2),
-        AZALEA(Motion.FLUTTER, 200, 0.2f, BELL, 0, Facing.CAMERA, 0, 0.02f, 0, Sprite.AZALEA),
-        CHERRY(Motion.FLUTTER, 200, 0.2f, BELL, 0, Facing.CAMERA, 0, 0.03f, 0, Sprite.CHERRY),
-        CHERRY_1(Motion.FLUTTER, 200, 0.2f, BELL, 0, Facing.CAMERA, 0, 0.03f, 0, Sprite.CHERRY_1),
-        JUNGLE(Motion.FLUTTER, 200, 0.24f, BELL, 0, Facing.CAMERA, 0, 0.02f, 0, Sprite.JUNGLE),
-        STORM_AZALEA(Motion.SWIRL, 100, 0.2f, BELL, 0, Facing.CAMERA, 0, 0, 0, Sprite.AZALEA),
-        STORM_CHERRY(Motion.SWIRL, 100, 0.2f, BELL, 0, Facing.CAMERA, 0, 0, 0, Sprite.CHERRY),
-        STORM_CHERRY_1(Motion.SWIRL, 100, 0.2f, BELL, 0, Facing.CAMERA, 0, 0, 0, Sprite.CHERRY_1),
-        STORM_JUNGLE(Motion.SWIRL, 100, 0.24f, BELL, 0, Facing.CAMERA, 0, 0, 0, Sprite.JUNGLE),
-        PINK_PETAL(Motion.RISE, 100, 0.05f, SHRINK, 0, Facing.CAMERA, 0, 0, 0, Sprite.PINK_PETAL),
-        WILDFLOWER(Motion.WILDFLOWER, 160, 0.0625f, 5, 20, Facing.TUMBLE, KILL, 0, 0, Sprite.WILDFLOWER_1, Sprite.WILDFLOWER_2),
-        WILDFLOWER_KICK(Motion.HOP, 60, 0.0625f, 5, 20, Facing.CAMERA, KILL | SPACED, 0, 0, Sprite.WILDFLOWER_1, Sprite.WILDFLOWER_2),
-        LITTER(Motion.HOP, 60, 0.15625f, 5, 20, Facing.CAMERA, KILL, 0, 0,
+        OAK(Motion.FALL, 256, 0.15625f, 5, 20, Facing.CAMERA, KILL | FLOATS | SPACED | RESTS, 0, 0, Sprite.OAK_1, Sprite.OAK_2),
+        BIRCH(Motion.FALL, 256, 0.15625f, 5, 20, Facing.CAMERA, KILL | FLOATS | SPACED | RESTS, 0, 0, Sprite.BIRCH_1, Sprite.BIRCH_2),
+        DARK_OAK(Motion.FALL, 320, 0.15625f, 5, 20, Facing.CAMERA, KILL | FLOATS | SPACED | RESTS, 0, 0, Sprite.OAK_1, Sprite.OAK_2),
+        ACACIA_1(Motion.DRIFT, 300, 0.09375f, 5, 20, Facing.CAMERA, FLOATS | RESTS, 0.6f, 0.06f, Sprite.ACACIA_1),
+        ACACIA_2(Motion.DRIFT, 300, 0.09375f, 5, 20, Facing.CAMERA, FLOATS | RESTS, 0.6f, 0.04f, Sprite.ACACIA_2),
+        MANGROVE_1(Motion.DRIFT, 300, 0.21875f, 5, 20, Facing.CAMERA, FLOATS | RESTS, 1.2f, 0.06f, Sprite.MANGROVE_1),
+        MANGROVE_2(Motion.DRIFT, 300, 0.21875f, 5, 20, Facing.CAMERA, FLOATS | RESTS, 1.2f, 0.04f, Sprite.MANGROVE_2),
+        AZALEA(Motion.FLUTTER, 200, 0.2f, BELL, 0, Facing.CAMERA, FLOATS | RESTS, 0.02f, 0, Sprite.AZALEA),
+        CHERRY(Motion.FLUTTER, 200, 0.2f, BELL, 0, Facing.CAMERA, FLOATS | RESTS, 0.03f, 0, Sprite.CHERRY),
+        CHERRY_1(Motion.FLUTTER, 200, 0.2f, BELL, 0, Facing.CAMERA, FLOATS | RESTS, 0.03f, 0, Sprite.CHERRY_1),
+        JUNGLE(Motion.FLUTTER, 200, 0.24f, BELL, 0, Facing.CAMERA, FLOATS | RESTS, 0.02f, 0, Sprite.JUNGLE),
+        STORM_AZALEA(Motion.SWIRL, 100, 0.2f, BELL, 0, Facing.CAMERA, FLOATS, 0, 0, Sprite.AZALEA),
+        STORM_CHERRY(Motion.SWIRL, 100, 0.2f, BELL, 0, Facing.CAMERA, FLOATS, 0, 0, Sprite.CHERRY),
+        STORM_CHERRY_1(Motion.SWIRL, 100, 0.2f, BELL, 0, Facing.CAMERA, FLOATS, 0, 0, Sprite.CHERRY_1),
+        STORM_JUNGLE(Motion.SWIRL, 100, 0.24f, BELL, 0, Facing.CAMERA, FLOATS, 0, 0, Sprite.JUNGLE),
+        PINK_PETAL(Motion.RISE, 100, 0.05f, SHRINK, 0, Facing.CAMERA, FLOATS, 0, 0, Sprite.PINK_PETAL),
+        WILDFLOWER(Motion.WILDFLOWER, 160, 0.0625f, 5, 20, Facing.TUMBLE, KILL | FLOATS, 0, 0, Sprite.WILDFLOWER_1, Sprite.WILDFLOWER_2),
+        WILDFLOWER_KICK(Motion.HOP, 60, 0.0625f, 5, 20, Facing.CAMERA, KILL | FLOATS | SPACED, 0, 0, Sprite.WILDFLOWER_1, Sprite.WILDFLOWER_2),
+        LITTER(Motion.HOP, 60, 0.15625f, 5, 20, Facing.CAMERA, KILL | FLOATS | RESTS, 0, 0,
                 Sprite.LITTER_1, Sprite.LITTER_2, Sprite.LITTER_3, Sprite.LITTER_4),
         LITTER_GROUND(Motion.GROUND, 160, 0.15625f, 5, 20, Facing.FLAT, KILL, 0, 0,
                 Sprite.LITTER_1, Sprite.LITTER_2, Sprite.LITTER_3, Sprite.LITTER_4),
+        SPRUCE(Motion.FALL, 256, 0.125f, 5, 20, Facing.CAMERA, KILL | FLOATS | SPACED | RESTS, 0, 0, Sprite.SPRUCE_1, Sprite.SPRUCE_2),
+        PALE_OAK(Motion.FALL, 320, 0.15625f, 5, 20, Facing.CAMERA, KILL | FLOATS | SPACED | RESTS, 0, 0, Sprite.PALE_OAK_1, Sprite.PALE_OAK_2),
+        POPLAR(Motion.FALL, 256, 0.15625f, 5, 20, Facing.CAMERA, KILL | FLOATS | SPACED | RESTS, 0, 0, Sprite.POPLAR_1, Sprite.POPLAR_2),
         FLOATING(Motion.FLOAT, 1024, 0.15625f, 5, 20, Facing.FLAT, 0, 0, 0, Sprite.OAK_1),
         SNOWFLAKE(Motion.SNOW, 640, 0.09375f, 20, 20, Facing.CAMERA, KILL, 0, 0,
-                Sprite.FLAKE_1, Sprite.FLAKE_2, Sprite.FLAKE_3, Sprite.FLAKE_4);
+                Sprite.FLAKE_1, Sprite.FLAKE_2, Sprite.FLAKE_3, Sprite.FLAKE_4),
+
+        // Fase 1a. Deitada no chão (guarda o desenho, a cor e o tamanho de antes) e chutada para o ar.
+        RESTING(Motion.REST, 600, 0, 1, 40, Facing.FLAT, FLOATS, 0, 0, Sprite.OAK_1),
+        KICKED(Motion.KICK, 200, 0, 1, 1, Facing.CAMERA, FLOATS | RESTS, 0, 0, Sprite.OAK_1),
+        // Pó de neve ou areia que sobe dos passos
+        POWDER(Motion.POWDER, 24, 0.03125f, 1, 6, Facing.CAMERA, KILL, 0, 0, Sprite.POWDER_1, Sprite.POWDER_2);
 
         final Motion motion;
         final int life, fadeIn, fadeOut, flags;
@@ -114,8 +151,8 @@ final class NatureParticles {
             return (flags & flag) != 0;
         }
 
-        // Tamanho em cada idade, como o "size" dos JSONs
-        float sizeAt(int age, int life) {
+        // Quanto do tamanho cheio em cada idade, como o "size" dos JSONs
+        float scaleAt(int age, int life) {
             float f;
             if (fadeIn == BELL) {
                 float half = life / 2f, t = (age - half) / half;
@@ -125,14 +162,29 @@ final class NatureParticles {
             } else {
                 f = Math.min((float) age / fadeIn, 1) * (1 - Math.max(0, (float) (age - (life - fadeOut)) / fadeOut));
             }
-            return size * Math.max(0, f);
+            return Math.max(0, f);
         }
     }
 
     private static final Kind[] KINDS = Kind.values();
 
     /** As árvores e plantas que soltam partículas, e o que cada uma solta. */
-    private enum Source { OAK, BIRCH, DARK_OAK, ACACIA, MANGROVE, AZALEA, CHERRY, JUNGLE, PINK_PETALS, WILDFLOWERS }
+    private enum Source {
+        OAK(FOLIAGE, Kind.OAK), BIRCH(NatureParticles.BIRCH, Kind.BIRCH), DARK_OAK(FOLIAGE, Kind.DARK_OAK),
+        ACACIA(FOLIAGE, Kind.ACACIA_1, Kind.ACACIA_2), MANGROVE(MANGROVE_COLOR, Kind.MANGROVE_1, Kind.MANGROVE_2),
+        AZALEA(WHITE, Kind.AZALEA), CHERRY(WHITE, Kind.CHERRY, Kind.CHERRY_1), JUNGLE(FOLIAGE, Kind.JUNGLE),
+        SPRUCE(SPRUCE_COLOR, Kind.SPRUCE), PALE_OAK(PALE_OAK_COLOR, Kind.PALE_OAK),
+        RED_POPLAR(NatureParticles.RED_POPLAR, Kind.POPLAR), ORANGE_POPLAR(NatureParticles.ORANGE_POPLAR, Kind.POPLAR),
+        YELLOW_POPLAR(NatureParticles.YELLOW_POPLAR, Kind.POPLAR), PINK_PETALS(WHITE), WILDFLOWERS(WHITE);
+
+        final int color;
+        final Kind[] leaves;  // as folhas que caem ao quebrar o bloco (vazio para as flores)
+
+        Source(int color, Kind... leaves) {
+            this.color = color;
+            this.leaves = leaves;
+        }
+    }
 
     private static Map<Block, Source> sources;
 
@@ -148,6 +200,11 @@ final class NatureParticles {
             map.put(Blocks.FLOWERING_AZALEA_LEAVES, Source.AZALEA);
             map.put(Blocks.CHERRY_LEAVES, Source.CHERRY);
             map.put(Blocks.JUNGLE_LEAVES, Source.JUNGLE);
+            map.put(Blocks.SPRUCE_LEAVES, Source.SPRUCE);
+            map.put(Blocks.PALE_OAK_LEAVES, Source.PALE_OAK);
+            map.put(Blocks.RED_POPLAR_LEAVES, Source.RED_POPLAR);
+            map.put(Blocks.ORANGE_POPLAR_LEAVES, Source.ORANGE_POPLAR);
+            map.put(Blocks.YELLOW_POPLAR_LEAVES, Source.YELLOW_POPLAR);
             map.put(Blocks.PINK_PETALS, Source.PINK_PETALS);
             map.put(Blocks.WILDFLOWERS, Source.WILDFLOWERS);
             sources = map;
@@ -173,6 +230,14 @@ final class NatureParticles {
         double camX, camY, camZ;
         float rate;                    // 1 com partículas "Todas", 0.5 com "Reduzidas"
 
+        // Das opções de efeitos visuais do mod
+        float detail = 1;              // qualidade: 1 alta, 0.5 média, 0.25 baixa
+        boolean far = true;            // folhas também entre 24 e 48 blocos
+        boolean leaves = true;         // folhas e pétalas
+        boolean flakes = true;         // flocos de neve
+        boolean groundLeaves = true;   // folhas ficam no chão e são chutadas
+        boolean powder = true;         // pó dos passos na neve e na areia
+
         // O vento aperta na chuva e mais ainda na tempestade
         float gust() {
             return 1 + 2 * rain + 2 * thunder;
@@ -185,13 +250,17 @@ final class NatureParticles {
     final double[] ox = new double[MAX], oy = new double[MAX], oz = new double[MAX];
     final float[] vx = new float[MAX], vy = new float[MAX], vz = new float[MAX];
     final float[] roll = new float[MAX], oRoll = new float[MAX], size = new float[MAX], oSize = new float[MAX];
+    final float[] baseSize = new float[MAX];  // tamanho cheio; a folha que cai na água mantém o dela
     final float[] extra = new float[MAX];   // na água: altura da superfície; nos flocos: o "CUSTOM" dele
     final int[] age = new int[MAX], life = new int[MAX], tint = new int[MAX], light = new int[MAX];
     final byte[] kind = new byte[MAX], sprite = new byte[MAX];
     final boolean[] onGround = new boolean[MAX];
     final long[] freeCell = new long[MAX];  // último bloco vazio visto, para não olhar o mesmo bloco a cada tick
     final long[] cellNow = new long[MAX];   // bloco onde está, para ver água e luz só ao trocar de bloco
-    int count, leaves, flakes;
+    final float[] pushX = new float[MAX], pushY = new float[MAX], pushZ = new float[MAX]; // empurrão que vai sumindo
+    int count, leaves, flakes, resting;
+    private int maxLeaves = MAX_LEAVES, maxFlakes = MAX_FLAKES;
+    private int restLimit = MAX_LEAVES / 3, restedLastTick, restedNow;   // quantas podem estar deitadas no chão
 
     private final Random random = new Random();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -199,15 +268,22 @@ final class NatureParticles {
     private double lastPlayerX = Double.NaN, lastPlayerZ;
 
     void clear() {
-        count = leaves = flakes = 0;
+        count = leaves = flakes = resting = 0;
+        restedLastTick = 0;
         lastPlayerX = Double.NaN;
     }
 
     void tick(ClientLevel level, Conditions now, NearbyWeather columns, boolean spawn) {
         spaced.clear();
         int kept = 0;
-        leaves = flakes = 0;
+        leaves = flakes = resting = 0;
+        restedNow = 0;
         for (int i = 0; i < count; i++) {
+            // Desligou nas opções: some na hora
+            Kind was = KINDS[kind[i]];
+            if (!allowed(was, now)) {
+                continue;
+            }
             if (!update(level, now, columns, i)) {
                 continue;
             }
@@ -219,6 +295,9 @@ final class NatureParticles {
                 flakes++;
             } else {
                 leaves++;
+                if (k == Kind.RESTING) {
+                    resting++;
+                }
             }
             if (k.has(SPACED)) {
                 spaced.add(cell(x[kept], y[kept], z[kept]));
@@ -226,11 +305,52 @@ final class NatureParticles {
             kept++;
         }
         count = kept;
+        restedLastTick = resting;
 
-        if (spawn && now.rate > 0) {
-            sampleBlocks(level, now);
-            kickUp(level, now);
-            snow(columns, now);
+        // Partículas do Minecraft ("Todas" ou "Reduzidas") vezes a qualidade do mod
+        float amount = now.rate * now.detail;
+        maxLeaves = limit(amount, MAX_LEAVES, REDUCED_LEAVES, LOW_LEAVES);
+        maxFlakes = limit(amount, MAX_FLAKES, REDUCED_FLAKES, LOW_FLAKES);
+        restLimit = maxLeaves / 3;
+        if (spawn && amount > 0) {
+            if (now.leaves) {
+                sampleBlocks(level, now);
+                kickUp(level, now);
+            }
+            if (now.flakes) {
+                snow(columns, now);
+            }
+        }
+    }
+
+    static int limit(float amount, int full, int reduced, int low) {
+        return amount >= 1 ? full : amount >= 0.5f ? reduced : low;
+    }
+
+    // As opções que mandam em cada tipo
+    private static boolean allowed(Kind k, Conditions now) {
+        return switch (k) {
+            case SNOWFLAKE -> now.flakes;
+            case POWDER -> now.powder;
+            case RESTING, KICKED -> now.leaves && now.groundLeaves;
+            default -> now.leaves;
+        };
+    }
+
+    /** Pó de neve ou areia que sobe de um passo (o Footprints chama). */
+    void powder(ClientLevel level, double px, double py, double pz, float pushX, float pushZ, int color, int amount,
+                int lightCoords, Conditions now) {
+        int n = Math.round(amount * now.rate * now.detail);
+        if (amount > 0 && now.rate > 0 && n == 0) {
+            n = 1;
+        }
+        for (int k = 0; k < n && leaves < maxLeaves && count < MAX; k++) {
+            int i = add(Kind.POWDER, px + random.nextGaussian() * 0.08, py + 0.03, pz + random.nextGaussian() * 0.08,
+                    pushX * 0.35f + (float) random.nextGaussian() * 0.025f, 0.05f + random.nextFloat() * 0.06f,
+                    pushZ * 0.35f + (float) random.nextGaussian() * 0.025f, color, lightCoords);
+            baseSize[i] = Sprite.SIZE[sprite[i]] / 32f;   // 1 ou 2 pixels de verdade
+            life[i] = 14 + random.nextInt(12);
+            leaves++;
         }
     }
 
@@ -239,16 +359,47 @@ final class NatureParticles {
     private void sampleBlocks(ClientLevel level, Conditions now) {
         int px = (int) Math.floor(now.playerX), py = (int) Math.floor(now.playerY), pz = (int) Math.floor(now.playerZ);
         float scale = CHANCE_SCALE * now.rate;
-        for (int n = 0; n < SAMPLES; n++) {
-            sampleAt(level, now, px, py, pz, 16, scale);
-            sampleAt(level, now, px, py, pz, 32, scale);
+        // Qualidade menor olha menos blocos (menos trabalho e menos folhas)
+        int samples = Math.max(1, Math.round(SAMPLES * now.detail));
+        for (int n = 0; n < samples; n++) {
+            sampleAt(level, now, px + random.nextInt(NEAR) - random.nextInt(NEAR), py + random.nextInt(NEAR) - random.nextInt(NEAR),
+                    pz + random.nextInt(NEAR) - random.nextInt(NEAR), scale);
+            sampleAt(level, now, px + random.nextInt(MIDDLE) - random.nextInt(MIDDLE), py + random.nextInt(MIDDLE) - random.nextInt(MIDDLE),
+                    pz + random.nextInt(MIDDLE) - random.nextInt(MIDDLE), scale);
+        }
+        int farSamples = now.far ? Math.round(FAR_SAMPLES * now.detail) : 0;
+        for (int n = 0; n < farSamples; n++) {
+            int dx = random.nextInt(FAR_TO * 2 + 1) - FAR_TO, dz = random.nextInt(FAR_TO * 2 + 1) - FAR_TO;
+            if (dx * dx + dz * dz < FAR_FROM * FAR_FROM || dx * dx + dz * dz > FAR_TO * FAR_TO) {
+                continue;
+            }
+            sampleAt(level, now, px + dx, py + random.nextInt(FAR_HEIGHT * 2 + 1) - FAR_HEIGHT, pz + dz, scale);
         }
     }
 
-    private void sampleAt(ClientLevel level, Conditions now, int px, int py, int pz, int r, float scale) {
-        int bx = px + random.nextInt(r) - random.nextInt(r);
-        int by = py + random.nextInt(r) - random.nextInt(r);
-        int bz = pz + random.nextInt(r) - random.nextInt(r);
+    /** O jogador quebrou um bloco de folhas: algumas folhas da árvore caem dali, num pequeno estouro. */
+    void leavesBroken(ClientLevel level, BlockPos broken, BlockState state, float rate) {
+        Source source = sources().get(state.getBlock());
+        if (source == null || source.leaves.length == 0 || rate <= 0) {
+            return;
+        }
+        int bx = broken.getX(), by = broken.getY(), bz = broken.getZ();
+        int color = source.color >= 0 ? source.color : seasonalColor(level, source.color, bx, by, bz);
+        int light = lightAt(level, bx, by, bz);
+        int amount = Math.round(BREAK_LEAVES * rate);
+        for (int n = 0; n < amount && leaves < maxLeaves && count < MAX; n++) {
+            Kind k = source.leaves[random.nextInt(source.leaves.length)];
+            int i = add(k, bx + 0.15 + random.nextDouble() * 0.7, by + 0.15 + random.nextDouble() * 0.7,
+                    bz + 0.15 + random.nextDouble() * 0.7, 0, 0, 0, color, light);
+            pushX[i] = (float) random.nextGaussian() * 0.06f;
+            pushY[i] = 0.03f + random.nextFloat() * 0.05f;
+            pushZ[i] = (float) random.nextGaussian() * 0.06f;
+            roll[i] = oRoll[i] = random.nextFloat() * TWO_PI;
+            leaves++;
+        }
+    }
+
+    private void sampleAt(ClientLevel level, Conditions now, int bx, int by, int bz, float scale) {
         pos.set(bx, by, bz);
         BlockState state = level.getBlockState(pos);
         Block block = state.getBlock();
@@ -259,17 +410,20 @@ final class NatureParticles {
             }
             return;
         }
+        if (sampleNewTrees(level, source, bx, by, bz, scale, now.rain)) {
+            return;
+        }
         float rain = now.rain;
         switch (source) {
-            case OAK -> treeLeaves(level, Kind.OAK, bx, by, bz, -1, 0.025f + rain / 5, scale, true);
-            case BIRCH -> treeLeaves(level, Kind.BIRCH, bx, by, bz, BIRCH_COLOR, 0.025f + rain / 5, scale, true);
-            case DARK_OAK -> treeLeaves(level, Kind.DARK_OAK, bx, by, bz, -1, 0.025f + rain / 5, scale, false);
+            case OAK -> treeLeaves(level, Kind.OAK, bx, by, bz, FOLIAGE, 0.025f + rain / 5, scale, true);
+            case BIRCH -> treeLeaves(level, Kind.BIRCH, bx, by, bz, BIRCH, 0.025f + rain / 5, scale, true);
+            case DARK_OAK -> treeLeaves(level, Kind.DARK_OAK, bx, by, bz, FOLIAGE, 0.025f + rain / 5, scale, false);
             case ACACIA, MANGROVE -> {
                 // 0.01 * (chuva forte * céu aberto * 2 + 1)
                 float sky = skyLight(lightAt(level, bx, by - 1, bz));
                 float chance = 0.01f * (2 * rain * sky + 1);
                 boolean acacia = source == Source.ACACIA;
-                int color = acacia ? -1 : MANGROVE_COLOR;
+                int color = acacia ? FOLIAGE : MANGROVE_COLOR;
                 below(level, acacia ? Kind.ACACIA_1 : Kind.MANGROVE_1, bx, by, bz, color, chance * scale);
                 below(level, acacia ? Kind.ACACIA_2 : Kind.MANGROVE_2, bx, by, bz, color, chance * scale);
             }
@@ -284,8 +438,8 @@ final class NatureParticles {
                 storm(level, now, Kind.STORM_CHERRY_1, bx, by, bz, WHITE, 0.025f * scale);
             }
             case JUNGLE -> {
-                below(level, Kind.JUNGLE, bx, by, bz, -1, 0.02f * scale);
-                storm(level, now, Kind.STORM_JUNGLE, bx, by, bz, -1, 0.05f * scale);
+                below(level, Kind.JUNGLE, bx, by, bz, FOLIAGE, 0.02f * scale);
+                storm(level, now, Kind.STORM_JUNGLE, bx, by, bz, FOLIAGE, 0.05f * scale);
             }
             case PINK_PETALS -> {
                 if (chance(0.05f * scale)) {
@@ -298,7 +452,25 @@ final class NatureParticles {
                     trySpawn(level, Kind.WILDFLOWER, bx + 0.5, by + 0.3, bz + 0.5, 0, 0, 0, WHITE);
                 }
             }
+            default -> {
+            }
         }
+    }
+
+    // Árvores que não estavam no pacote: pinheiro, carvalho-pálido e os três álamos.
+    // Soltam como o carvalho (o carvalho-pálido só por baixo, como o carvalho-escuro).
+    private boolean sampleNewTrees(ClientLevel level, Source source, int bx, int by, int bz, float scale, float rain) {
+        switch (source) {
+            case SPRUCE -> treeLeaves(level, Kind.SPRUCE, bx, by, bz, SPRUCE_COLOR, 0.015f + rain / 8, scale, true);
+            case PALE_OAK -> treeLeaves(level, Kind.PALE_OAK, bx, by, bz, PALE_OAK_COLOR, 0.025f + rain / 5, scale, false);
+            case RED_POPLAR -> treeLeaves(level, Kind.POPLAR, bx, by, bz, RED_POPLAR, 0.025f + rain / 5, scale, true);
+            case ORANGE_POPLAR -> treeLeaves(level, Kind.POPLAR, bx, by, bz, ORANGE_POPLAR, 0.025f + rain / 5, scale, true);
+            case YELLOW_POPLAR -> treeLeaves(level, Kind.POPLAR, bx, by, bz, YELLOW_POPLAR, 0.025f + rain / 5, scale, true);
+            default -> {
+                return false;
+            }
+        }
+        return true;
     }
 
     // Carvalho e bétula soltam por baixo e pelos lados; carvalho escuro só por baixo
@@ -341,25 +513,32 @@ final class NatureParticles {
         float push = 6 * now.rain;
         trySpawn(level, Kind.LITTER, bx + random.nextDouble(), by + 0.5, bz + random.nextDouble(),
                 now.windX * push + (float) random.nextGaussian() * now.rain / 12, 0,
-                now.windZ * push + (float) random.nextGaussian() * now.rain / 12, DRY_COLOR);
+                now.windZ * push + (float) random.nextGaussian() * now.rain / 12, tintFor(level, DRY, bx, by, bz));
     }
 
     // Andando em folhas secas ou flores silvestres, o jogador chuta algumas
     private void kickUp(ClientLevel level, Conditions now) {
-        if (!now.playerOnGround || now.playerSpeed < 0.1f) {
-            return;
+        // Jogadores e mobs andando (ver Movers)
+        for (int m = 0; m < Movers.count; m++) {
+            if (Movers.onGround[m] && Movers.speed[m] >= 0.1f && !Movers.boat[m]) {
+                kickUpAt(level, now, Movers.x[m], Movers.y[m], Movers.z[m]);
+            }
         }
-        pos.set(Math.floor(now.playerX), Math.floor(now.playerY), Math.floor(now.playerZ));
+    }
+
+    private void kickUpAt(ClientLevel level, Conditions now, double feetX, double feetY, double feetZ) {
+        pos.set(Math.floor(feetX), Math.floor(feetY), Math.floor(feetZ));
         Block block = level.getBlockState(pos).getBlock();
         int bx = pos.getX(), by = pos.getY(), bz = pos.getZ();
         if (block instanceof LeafLitterBlock) {
+            int dry = tintFor(level, DRY, bx, by, bz);
             for (int n = 0; n < 3; n++) {
                 if (chance(now.rate)) {
                     trySpawn(level, Kind.LITTER, bx + random.nextDouble(), by + 0.1, bz + random.nextDouble(),
-                            (float) random.nextGaussian() * 0.05f, 0, (float) random.nextGaussian() * 0.05f, DRY_COLOR);
+                            (float) random.nextGaussian() * 0.05f, 0, (float) random.nextGaussian() * 0.05f, dry);
                     trySpawn(level, Kind.LITTER_GROUND, bx + random.nextDouble(), by + random.nextDouble() * 0.2,
                             bz + random.nextDouble(), (float) random.nextGaussian() * 0.05f, 0,
-                            (float) random.nextGaussian() * 0.05f, DRY_COLOR);
+                            (float) random.nextGaussian() * 0.05f, dry);
                 }
             }
         } else if (block == Blocks.WILDFLOWERS) {
@@ -378,8 +557,8 @@ final class NatureParticles {
             return;
         }
         int radius = Math.min(SNOW_RADIUS, columns.radius);
-        int tries = Math.round(FLAKES_PER_TICK * now.rate);
-        for (int n = 0; n < tries && flakes < MAX_FLAKES && count < MAX; n++) {
+        int tries = Math.round(FLAKES_PER_TICK * now.rate * now.detail);
+        for (int n = 0; n < tries && flakes < maxFlakes && count < MAX; n++) {
             int dx = random.nextInt(radius * 2 + 1) - radius, dz = random.nextInt(radius * 2 + 1) - radius;
             int i = NearbyWeather.index(dx, dz);
             if (columns.kind[i] != NearbyWeather.SNOW) {
@@ -407,19 +586,34 @@ final class NatureParticles {
         return random.nextFloat() < chance;
     }
 
-    // -1 quer dizer "cor da folhagem do bioma", que o mod muda com a estação
+    // A cor do bloco que solta a partícula (as negativas mudam com a estação)
     private int tintFor(ClientLevel level, int color, int bx, int by, int bz) {
-        if (color != -1) {
-            return color;
-        }
+        return color >= 0 ? color : seasonalColor(level, color, bx, by, bz);
+    }
+
+    // As mesmas contas que pintam os blocos (BiomeColorsMixin e RuralFestivalClient), feitas direto
+    // no colormap da estação: assim funciona até com o bloco já quebrado
+    private int seasonalColor(ClientLevel level, int color, int bx, int by, int bz) {
         pos.set(bx, by, bz);
-        return BiomeColors.getAverageFoliageColor(level, pos) & 0xFFFFFF;
+        if (color == DRY) {
+            return BiomeColors.getAverageDryFoliageColor(level, pos) & 0xFFFFFF;
+        }
+        String season = SeasonManager.getCurrentSeason(level).name().toLowerCase();
+        Biome biome = level.getBiome(pos).value();
+        double temperature = biome.getBaseTemperature();
+        double humidity = biome.hasPrecipitation() ? Math.max(0.4, 1.0 - temperature * 0.5) : 0.0;
+        boolean birch = color == BIRCH;
+        int seasonal = SeasonColormapLoader.getSeasonalColor(birch ? "birch" : "foliage", season, temperature, humidity);
+        if (seasonal != -1) {
+            return seasonal & 0xFFFFFF;
+        }
+        return birch ? 0x80A755 : BiomeColors.getAverageFoliageColor(level, pos) & 0xFFFFFF;
     }
 
     // Só nasce em lugar vazio, sem água, e sem outra igual no mesmo bloco (o "exclusion_radius" dele)
     private void trySpawn(ClientLevel level, Kind k, double px, double py, double pz, float svx, float svy, float svz,
                           int color) {
-        if (leaves >= MAX_LEAVES || count >= MAX) {
+        if (leaves >= maxLeaves || count >= MAX) {
             return;
         }
         if (k.has(SPACED) && spaced.contains(cell(px, py, pz))) {
@@ -448,7 +642,9 @@ final class NatureParticles {
         vz[i] = svz;
         roll[i] = oRoll[i] = 0;
         size[i] = oSize[i] = 0;
+        baseSize[i] = k.size;
         extra[i] = 0;
+        pushX[i] = pushY[i] = pushZ[i] = 0;
         age[i] = 0;
         life[i] = k.life;
         tint[i] = color;
@@ -532,18 +728,33 @@ final class NatureParticles {
                 roll[i] += TWO_PI / 120;
             }
             case GROUND -> {
-                float[] push = push(now, i, 0.75, 0.75, 0.9);
+                float[] push = push(i, 0.75, 0.75, 0.9);
                 vx[i] = push[0];
                 vy[i] = 0;
                 vz[i] = push[1];
             }
+            case REST -> {
+                return rest(level, now, i, wx, wz);
+            }
+            case KICK -> {
+                // No ar depois do chute: freia, o vento leva um pouco, e cai devagar girando
+                vx[i] = vx[i] * 0.9f + wx * 0.06f + (float) Math.sin(a * 0.3f) * 0.004f;
+                vz[i] = vz[i] * 0.9f + wz * 0.06f + (float) Math.cos(a * 0.3f) * 0.004f;
+                vy[i] = Math.max(vy[i] - 0.022f, -0.06f);
+                roll[i] += 0.25f;
+            }
+            case POWDER -> {
+                vx[i] = vx[i] * 0.9f + wx * 0.03f;
+                vz[i] = vz[i] * 0.9f + wz * 0.03f;
+                vy[i] -= 0.025f;
+            }
             case FLOAT -> {
-                float[] push = push(now, i, 25, 0.1, 4.9);
+                float[] push = push(i, 25, 0.1, 4.9);
                 vx[i] = push[0] + (float) Math.sin(a * 0.1f) * 0.0025f + now.windX * 0.6f * shelter;
                 vz[i] = push[1] + (float) Math.cos(a * 0.1f) * 0.0025f + now.windZ * 0.6f * shelter;
                 roll[i] += TWO_PI / 120;
                 floatOnWater(level, i, a);
-                size[i] = k.sizeAt(age[i], life[i]);
+                size[i] = baseSize[i] * k.scaleAt(age[i], life[i]);
                 return isNear(now, i);
             }
             case SNOW -> {
@@ -551,11 +762,36 @@ final class NatureParticles {
             }
         }
 
+        // O estouro de quando o bloco foi quebrado, sumindo aos poucos
+        if (pushX[i] != 0 || pushY[i] != 0 || pushZ[i] != 0) {
+            vx[i] += pushX[i];
+            vy[i] += pushY[i];
+            vz[i] += pushZ[i];
+            pushX[i] *= 0.82f;
+            pushY[i] *= 0.82f;
+            pushZ[i] *= 0.82f;
+            if (Math.abs(pushX[i]) + Math.abs(pushY[i]) + Math.abs(pushZ[i]) < 0.002f) {
+                pushX[i] = pushY[i] = pushZ[i] = 0;
+            }
+        }
+        // Folha, pétala e pó atravessam as copas (não ficam presas nelas); só o floco de neve pousa nas folhas
+        passLeaves = k != Kind.SNOWFLAKE;
         boolean hit = move(level, i);
-        size[i] = k.sizeAt(age[i], life[i]);
+        passLeaves = false;
+        size[i] = baseSize[i] * k.scaleAt(age[i], life[i]);
 
-        if (hit && k.has(KILL) && age[i] > 1) {
-            return false;
+        if (hit && age[i] > 1) {
+            boolean rests = now.groundLeaves && k.has(RESTS);
+            // Chegou no chão: fica deitada um tempo (se ainda couber)
+            if (rests && onGround[i] && restedLastTick + restedNow < restLimit) {
+                toResting(level, now, i);
+                restedNow++;
+                return isNear(now, i);
+            }
+            // Com as folhas no chão ligadas, bater de lado não apaga a folha: ela escorrega
+            if (k.has(KILL) && (!rests || onGround[i])) {
+                return false;
+            }
         }
         // Trocou de bloco: entrou na água? Boia (carvalho e bétula) ou some. E a luz muda.
         long here = cell(x[i], y[i], z[i]);
@@ -580,22 +816,156 @@ final class NatureParticles {
         return dx * dx + dy * dy + dz * dz < REMOVE_DISTANCE * REMOVE_DISTANCE;
     }
 
-    // Empurrão do jogador passando perto, com a curva do pacote:
-    // se distância² < limite, pow(1 - (distância - início) / alcance, 2.5) * velocidade do jogador
+    // Empurrão de quem passa perto (jogadores, mobs e barcos), com a curva do pacote:
+    // se distância² < limite, pow(1 - (distância - início) / alcance, 2.5) * velocidade de quem passa
     private final float[] push = new float[2];
 
-    private float[] push(Conditions now, int i, double limitSquared, double start, double reach) {
+    private float[] push(int i, double limitSquared, double start, double reach) {
         push[0] = push[1] = 0;
-        double dx = x[i] - now.playerX, dz = z[i] - now.playerZ;
-        double distanceSquared = dx * dx + dz * dz;
-        if (distanceSquared >= limitSquared || Math.abs(y[i] - now.playerY) > 2) {
-            return push;
+        for (int m = 0; m < Movers.count; m++) {
+            double dx = x[i] - Movers.x[m], dz = z[i] - Movers.z[m];
+            double distanceSquared = dx * dx + dz * dz;
+            if (distanceSquared >= limitSquared || Math.abs(y[i] - Movers.y[m]) > 2) {
+                continue;
+            }
+            double distance = Math.sqrt(distanceSquared);
+            double strength = Math.pow(Math.max(0, 1 - (distance - start) / reach), 2.5) * Movers.speed[m];
+            push[0] += (float) (strength * dx / Math.max(0.001, distance));
+            push[1] += (float) (strength * dz / Math.max(0.001, distance));
         }
-        double distance = Math.sqrt(distanceSquared);
-        double strength = Math.pow(Math.max(0, 1 - (distance - start) / reach), 2.5) * now.playerSpeed;
-        push[0] = (float) (strength * dx / Math.max(0.001, distance));
-        push[1] = (float) (strength * dz / Math.max(0.001, distance));
         return push;
+    }
+
+    // ------------------ FOLHAS NO CHÃO ------------------
+
+    private static final double REST_LIFT = 0.004;              // um pouco acima do chão
+    private static final double THIN_SURFACE = 0.13;            // camada de neve: 2 pixels acima da parte sólida
+    private static final int REST_TICKS_MIN = 300, REST_TICKS_EXTRA = 300; // 30 s na qualidade alta
+    private static final float KICK_SPEED = 0.03f;              // mais devagar que isso não chuta
+    private static final double KICK_REACH = 0.3;               // além da metade da largura de quem passa
+    private static final float LIFT_WIND = 0.12f, LIFT_CHANCE = 0.03f; // rajada forte levanta as do chão
+
+    private void toResting(ClientLevel level, Conditions now, int i) {
+        // A altura exata do chão (o move deixa a folha um milésimo acima)
+        double top = solidTop(level, x[i], y[i] - 0.002, z[i]);
+        if (Double.isNaN(top)) {
+            top = y[i];
+        }
+        // Camada de neve e folhas secas: deita em cima do desenho do bloco, não só da parte sólida.
+        // Só para coisas baixas (até 2 pixels): no meio da grama ou das flores ela fica no chão.
+        pos.set(Math.floor(x[i]), Math.floor(top + 0.0005), Math.floor(z[i]));
+        VoxelShape shape = level.getBlockState(pos).getShape(level, pos);
+        if (!shape.isEmpty()) {
+            double visual = pos.getY() + shape.max(Direction.Axis.Y);
+            if (visual > top && visual - top <= THIN_SURFACE) {
+                top = visual;
+            }
+        }
+        int pixels = Sprite.SIZE[sprite[i]];
+        kind[i] = (byte) Kind.RESTING.ordinal();
+        // Fica onde caiu e do jeito que estava girando, sem pular para a grade (neste tick o desenho
+        // ainda termina o último pedacinho do caminho e do giro)
+        y[i] = oy[i] = top + REST_LIFT;
+        vx[i] = vy[i] = vz[i] = 0;
+        pushX[i] = pushY[i] = pushZ[i] = 0;
+        baseSize[i] = pixels / 32f;   // pixels do mesmo tamanho dos do chão
+        size[i] = oSize[i] = baseSize[i];
+        age[i] = 1;
+        life[i] = 1 + Math.round(REST_TICKS_MIN + REST_TICKS_EXTRA * now.detail);
+        onGround[i] = true;
+    }
+
+    // Deitada no chão: espera alguém chutar ou uma rajada levantar
+    private boolean rest(ClientLevel level, Conditions now, int i, float wx, float wz) {
+        vx[i] = vy[i] = vz[i] = 0;
+        size[i] = oSize[i] = baseSize[i];
+        if (age[i] % 10 == 0) {
+            if (!Double.isNaN(solidTop(level, x[i], y[i] + 0.01, z[i]))) {
+                return false; // puseram um bloco em cima
+            }
+            if (!restingSupported(level, i)) {
+                launch(i, 0, 0, 0); // o chão sumiu: cai
+                return isNear(now, i);
+            }
+        }
+        int m = kicker(i);
+        if (m >= 0) {
+            kick(i, m);
+            return isNear(now, i);
+        }
+        float wind = (float) Math.sqrt(wx * wx + wz * wz);
+        if (wind > LIFT_WIND && chance((wind - LIFT_WIND) * LIFT_CHANCE)) {
+            launch(i, wx * 1.6f + (float) random.nextGaussian() * 0.02f, 0.05f + wind * 0.3f,
+                    wz * 1.6f + (float) random.nextGaussian() * 0.02f);
+        }
+        return isNear(now, i);
+    }
+
+    private boolean restingSupported(ClientLevel level, int i) {
+        pos.set(Math.floor(x[i]), Math.floor(y[i] - REST_LIFT - 0.01), Math.floor(z[i]));
+        VoxelShape shape = level.getBlockState(pos).getShape(level, pos);
+        if (shape.isEmpty()) {
+            return false;
+        }
+        double top = pos.getY() + shape.max(Direction.Axis.Y);
+        return Math.abs(top + REST_LIFT - y[i]) < 0.05;
+    }
+
+    // Quem está andando com o pé em cima da folha (ou -1)
+    private int kicker(int i) {
+        for (int m = 0; m < Movers.count; m++) {
+            if (!Movers.onGround[m] || Movers.boat[m] || Movers.speed[m] < KICK_SPEED) {
+                continue;
+            }
+            double dy = y[i] - Movers.y[m];
+            if (dy < -0.3 || dy > 0.5) {
+                continue;
+            }
+            double reach = Movers.width[m] * 0.5 + KICK_REACH;
+            double dx = x[i] - Movers.x[m], dz = z[i] - Movers.z[m];
+            if (dx * dx + dz * dz < reach * reach) {
+                return m;
+            }
+        }
+        return -1;
+    }
+
+    // Para longe do pé e um pouco para onde ele anda; mais rápido, mais longe e mais alto
+    private void kick(int i, int m) {
+        double dx = x[i] - Movers.x[m], dz = z[i] - Movers.z[m];
+        double distance = Math.sqrt(dx * dx + dz * dz);
+        float awayX, awayZ;
+        if (distance < 0.01) {
+            double angle = random.nextDouble() * Math.PI * 2;
+            awayX = (float) Math.cos(angle);
+            awayZ = (float) Math.sin(angle);
+        } else {
+            awayX = (float) (dx / distance);
+            awayZ = (float) (dz / distance);
+        }
+        float speed = Movers.speed[m];
+        float dirX = awayX * 0.6f + Movers.vx[m] / speed * 0.4f, dirZ = awayZ * 0.6f + Movers.vz[m] / speed * 0.4f;
+        float length = (float) Math.sqrt(dirX * dirX + dirZ * dirZ);
+        if (length < 0.01f) {
+            dirX = awayX;
+            dirZ = awayZ;
+            length = 1;
+        }
+        float push = 0.04f + speed * 0.55f + random.nextFloat() * 0.03f;
+        float up = Math.min(0.22f, 0.06f + speed * 0.35f + random.nextFloat() * 0.03f);
+        launch(i, dirX / length * push, up, dirZ / length * push);
+    }
+
+    private void launch(int i, float launchX, float launchY, float launchZ) {
+        kind[i] = (byte) Kind.KICKED.ordinal();
+        vx[i] = launchX;
+        vy[i] = launchY;
+        vz[i] = launchZ;
+        pushX[i] = pushY[i] = pushZ[i] = 0;
+        age[i] = 1;
+        life[i] = Kind.KICKED.life;
+        onGround[i] = false;
+        freeCell[i] = Long.MIN_VALUE;
     }
 
     private void toFloating(int i, float surface) {
@@ -604,7 +974,7 @@ final class NatureParticles {
         y[i] = oy[i] = surface;
         age[i] = Kind.FLOATING.fadeIn;              // já estava grande, não encolhe ao cair na água
         life[i] = Kind.FLOATING.life;
-        size[i] = oSize[i] = Kind.FLOATING.size;
+        size[i] = oSize[i] = baseSize[i];
         onGround[i] = false;
     }
 
@@ -641,7 +1011,7 @@ final class NatureParticles {
         x[i] += vx[i];
         y[i] += vy[i];
         z[i] += vz[i];
-        size[i] = k.sizeAt(age[i], life[i]);
+        size[i] = baseSize[i] * k.scaleAt(age[i], life[i]);
 
         // Some ao tocar o chão (ou a copa, ou a água) da coluna onde está, ou ao entrar na chuva
         int dx = (int) Math.floor(x[i]) - columns.centerX, dz = (int) Math.floor(z[i]) - columns.centerZ;
@@ -700,11 +1070,16 @@ final class NatureParticles {
     }
 
     private boolean emptyShape;
+    private boolean passLeaves;   // a partícula que está andando agora atravessa folhas
 
     // Altura do topo do bloco se o ponto está dentro dele, ou NaN se está livre (deixa "pos" no bloco)
     private double solidTop(ClientLevel level, double px, double py, double pz) {
         pos.set(Math.floor(px), Math.floor(py), Math.floor(pz));
         BlockState state = level.getBlockState(pos);
+        if (passLeaves && state.getBlock() instanceof LeavesBlock) {
+            emptyShape = false; // não guarda como bloco vazio
+            return Double.NaN;
+        }
         VoxelShape shape = state.getCollisionShape(level, pos);
         emptyShape = shape.isEmpty();
         if (emptyShape) {
@@ -748,6 +1123,7 @@ final class NatureParticles {
         oRoll[to] = oRoll[from];
         size[to] = size[from];
         oSize[to] = oSize[from];
+        baseSize[to] = baseSize[from];
         extra[to] = extra[from];
         age[to] = age[from];
         life[to] = life[from];
@@ -758,11 +1134,16 @@ final class NatureParticles {
         onGround[to] = onGround[from];
         freeCell[to] = freeCell[from];
         cellNow[to] = cellNow[from];
+        pushX[to] = pushX[from];
+        pushY[to] = pushY[from];
+        pushZ[to] = pushZ[from];
     }
 
     // ------------------ DESENHAR ------------------
 
-    void draw(RainDrawer.Sink sink, double camX, double camY, double camZ, float partialTick) {
+    /** forward é para onde a câmera olha; o que fica atrás dela não é desenhado. */
+    void draw(RainDrawer.Sink sink, double camX, double camY, double camZ,
+              float forwardX, float forwardY, float forwardZ, float partialTick) {
         for (int i = 0; i < count; i++) {
             float half = oSize[i] + (size[i] - oSize[i]) * partialTick;
             if (half < 0.002f) {
@@ -772,11 +1153,20 @@ final class NatureParticles {
             float px = (float) (ox[i] + (x[i] - ox[i]) * partialTick - camX);
             float py = (float) (oy[i] + (y[i] - oy[i]) * partialTick - camY);
             float pz = (float) (oz[i] + (z[i] - oz[i]) * partialTick - camZ);
+            if (px * forwardX + py * forwardY + pz * forwardZ < -1) {
+                continue; // atrás da câmera
+            }
             float alpha = 1;
             if (k == Kind.SNOWFLAKE) {
                 alpha = 1 - (float) Math.sqrt(px * px + py * py + pz * pz) / SNOW_RADIUS;
                 if (alpha < 0.1f) {
                     continue; // o jogo apagaria mesmo
+                }
+            } else if (k == Kind.RESTING) {
+                // Deitada some apagando, sem encolher (os pixels continuam do tamanho dos do chão)
+                alpha = Kind.RESTING.scaleAt(age[i], life[i]);
+                if (alpha < 0.1f) {
+                    continue;
                 }
             }
             int color = (int) (alpha * 255) << 24 | tint[i];
@@ -789,7 +1179,12 @@ final class NatureParticles {
                 case CAMERA -> facingCamera(sink, px, py, pz, half, angle, u0, v0, u1, v1, color, light[i]);
                 case FLAT -> {
                     float cos = (float) Math.cos(angle) * half, sin = (float) Math.sin(angle) * half;
-                    twoSided(sink, px, py, pz, cos, 0, sin, -sin, 0, cos, u0, v0, u1, v1, color, light[i]);
+                    if (k == Kind.RESTING) {
+                        // No chão só se vê de cima: só o lado virado para cima (metade dos quadrados)
+                        quad(sink, px, py, pz, -cos, 0, -sin, -sin, 0, cos, u1, v0, u0, v1, color, light[i]);
+                    } else {
+                        twoSided(sink, px, py, pz, cos, 0, sin, -sin, 0, cos, u0, v0, u1, v1, color, light[i]);
+                    }
                 }
                 case TUMBLE -> {
                     // Gira nos três eixos ao mesmo tempo, como o "rotation_mode" das pétalas

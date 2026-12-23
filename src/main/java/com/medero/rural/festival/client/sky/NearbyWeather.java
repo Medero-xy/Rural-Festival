@@ -43,6 +43,12 @@ final class NearbyWeather {
         return Math.abs(dx) > radius || Math.abs(dz) > radius ? -1 : index(dx, dz);
     }
 
+    /** Está chovendo ou nevando nessa coluna agora? (fora da área guardada: não) */
+    boolean wetAt(int x, int z) {
+        int i = ready ? indexAt(x, z) : -1;
+        return i >= 0 && kind[i] != NONE;
+    }
+
     void tick(ClientLevel level, double camX, double camY, double camZ, int newRadius,
               CloudMesh mesh, ClimateMap.Sky sky, double time, boolean force) {
         int x = (int) Math.floor(camX), z = (int) Math.floor(camZ);

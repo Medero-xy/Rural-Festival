@@ -49,7 +49,7 @@ final class Splashes {
             if (columns.kind[i] != NearbyWeather.RAIN || Math.abs(ground - camY) > 16) {
                 continue;
             }
-            if (random.nextFloat() >= RainDrawer.columnsShown(columns.heavy[i])) {
+            if (random.nextFloat() >= RainDrawer.splashChance(columns.heavy[i])) {
                 continue; // na chuva comum respinga menos
             }
             BlockPos pos = new BlockPos(columns.centerX + dx, ground - 1, columns.centerZ + dz);

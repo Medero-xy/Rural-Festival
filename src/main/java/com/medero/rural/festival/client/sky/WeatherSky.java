@@ -1,6 +1,7 @@
 package com.medero.rural.festival.client.sky;
 
 import com.medero.rural.festival.RuralFestival;
+import com.medero.rural.festival.client.ambiente.Ambiente;
 import com.medero.rural.festival.climate.ClimateMap;
 import com.medero.rural.festival.climate.CloudShape;
 import com.medero.rural.festival.climate.Weather;
@@ -240,12 +241,15 @@ public final class WeatherSky {
         if (client.gameRenderer.useImprovedTransparency()) {
             CloudDrawer frame = drawer;
             boolean withClouds = drawsClouds;
+            boolean withRain = Ambiente.distantRain();
             drawer = null;
             context.submitNodeCollector().submitCustomGeometry(context.poseStack(), RenderTypes.debugFilledBox(), (pose, buffer) -> {
                 if (withClouds) {
                     frame.drawClouds(buffer);
                 }
-                frame.drawRain(buffer, precipitation);
+                if (withRain) {
+                    frame.drawRain(buffer, precipitation);
+                }
             });
         }
     }
@@ -258,9 +262,14 @@ public final class WeatherSky {
             cloudDraw = BUFFER.appendDraw(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS, null);
             drawer.drawClouds(BUFFER.getVertexBuilder(cloudDraw));
         }
-        rainDraw = BUFFER.appendDraw(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS, null);
-        drawer.drawRain(BUFFER.getVertexBuilder(rainDraw), precipitation);
-        BUFFER.upload();
+        // A chuva embaixo das nuvens distantes pode ser desligada nas opções
+        if (Ambiente.distantRain()) {
+            rainDraw = BUFFER.appendDraw(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS, null);
+            drawer.drawRain(BUFFER.getVertexBuilder(rainDraw), precipitation);
+        }
+        if (cloudDraw != null || rainDraw != null) {
+            BUFFER.upload();
+        }
     }
 
     private static void draw(LevelTranslucentRenderContext context) {
@@ -287,7 +296,8 @@ public final class WeatherSky {
     }
 
     private static void finishFrame() {
-        if (rainDraw != null) {
+        // Fecha o quadro sempre que algo foi enviado (as nuvens ou a chuva de longe)
+        if (cloudDraw != null || rainDraw != null) {
             cloudDraw = null;
             rainDraw = null;
             BUFFER.endFrame();

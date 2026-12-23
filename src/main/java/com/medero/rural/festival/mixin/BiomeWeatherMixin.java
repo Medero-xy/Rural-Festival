@@ -3,12 +3,14 @@ package com.medero.rural.festival.mixin;
 import com.medero.rural.festival.world.SeasonClimateManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -61,13 +63,11 @@ public abstract class BiomeWeatherMixin {
             return;
         }
 
-        // Se for Água e chegou até aqui, CONGELA!
+        // Se for uma FONTE de água e chegou até aqui, CONGELA!
+        // Água correndo não congela (como no Minecraft): quando a fonte vira gelo, ela para de correr
         BlockState blockState = realWorld.getBlockState(pos);
-        if (blockState.is(Blocks.WATER)) {
-            cir.setReturnValue(true);
-        } else {
-            cir.setReturnValue(false);
-        }
+        FluidState fluidState = realWorld.getFluidState(pos);
+        cir.setReturnValue(blockState.is(Blocks.WATER) && fluidState.is(FluidTags.WATER) && fluidState.isSource());
     }
 
 

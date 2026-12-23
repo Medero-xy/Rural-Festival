@@ -15,6 +15,11 @@ import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.packs.PackType;
 import com.medero.rural.festival.client.ClientClimate;
+import com.medero.rural.festival.client.ambiente.Ambiente;
+import com.medero.rural.festival.client.ambiente.MoverScan;
+import com.medero.rural.festival.client.ambiente.Movers;
+import com.medero.rural.festival.client.ambiente.PixelAtlas;
+import com.medero.rural.festival.client.ambiente.PixelTexture;
 import com.medero.rural.festival.client.colormap.SeasonColormapLoader;
 import com.medero.rural.festival.client.sky.WeatherEffects;
 import com.medero.rural.festival.client.sky.WeatherSky;
@@ -35,6 +40,12 @@ public class RuralFestivalClient implements ClientModInitializer {
 
 
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new SeasonColormapLoader());
+
+        // Opções dos efeitos visuais: primeiro, porque os efeitos abaixo leem elas
+        Ambiente.init();
+        // Quem anda perto do jogador (para folhas no chão, pegadas e pó)
+        Movers.setScanner(client -> MoverScan.scan(client.level, client.player, Ambiente.mobsInteract()));
+        PixelAtlas.setUploader(new PixelTexture());
 
         ClientClimate.register();
         WeatherSky.register();
