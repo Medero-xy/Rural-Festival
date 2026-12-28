@@ -38,5 +38,7 @@
   "ruralfestival.ambiente.mobs_interact": "Mobs também",
   "ruralfestival.ambiente.mobs_interact.tooltip": "Os mobs também chutam folhas, deixam pegadas e trilhas e fazem ondas na água. Desativado, poupa um pouco de desempenho.",
   "ruralfestival.ambiente.water_ripples": "Rastro na água",
-  "ruralfestival.ambiente.water_ripples.tooltip": "Ondinhas em pixel quando alguém nada, anda na água ou passa de barco, com o brilho do sol nelas. Usa um pouco mais de desempenho."
+  "ruralfestival.ambiente.water_ripples.tooltip": "Ondinhas em pixel quando alguém nada, anda na água ou passa de barco, com o brilho do sol nelas. Usa um pouco mais de desempenho.",
+  "ruralfestival.ambiente.foliage_sway": "Folhas balançando",
+  "ruralfestival.ambiente.foliage_sway.tooltip": "Folhas, grama, flores e capim balançam de pixel em pixel com o vento, mais forte nas rajadas. Desliga sozinho com shader do Iris."
 }

@@ -42,5 +42,7 @@
   "ruralfestival.ambiente.mobs_interact": "Mobs too",
   "ruralfestival.ambiente.mobs_interact.tooltip": "Mobs also kick leaves, leave footprints and trails and make waves in water. Off saves a little performance.",
   "ruralfestival.ambiente.water_ripples": "Water wakes",
-  "ruralfestival.ambiente.water_ripples.tooltip": "Pixel ripples when someone swims, wades or rows a boat, with sun glints on them. Uses a little more performance."
+  "ruralfestival.ambiente.water_ripples.tooltip": "Pixel ripples when someone swims, wades or rows a boat, with sun glints on them. Uses a little more performance.",
+  "ruralfestival.ambiente.foliage_sway": "Swaying foliage",
+  "ruralfestival.ambiente.foliage_sway.tooltip": "Leaves, grass, flowers and tall grass sway pixel by pixel in the wind, stronger in gusts. Turns off by itself with an Iris shader pack."
 }

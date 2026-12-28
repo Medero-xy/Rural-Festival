@@ -749,10 +749,16 @@ final class NatureParticles {
                 vy[i] -= 0.025f;
             }
             case FLOAT -> {
+                // Desliza devagar: na água o vento leva bem menos que no ar, quem nada perto empurra de leve,
+                // e ela ganha e perde velocidade aos poucos (segue deslizando um pouco depois do empurrão)
                 float[] push = push(i, 25, 0.1, 4.9);
-                vx[i] = push[0] + (float) Math.sin(a * 0.1f) * 0.0025f + now.windX * 0.6f * shelter;
-                vz[i] = push[1] + (float) Math.cos(a * 0.1f) * 0.0025f + now.windZ * 0.6f * shelter;
-                roll[i] += TWO_PI / 120;
+                float targetX = push[0] * WATER_PUSH + (float) Math.sin(a * 0.1f) * 0.0025f + now.windX * WATER_WIND * shelter;
+                float targetZ = push[1] * WATER_PUSH + (float) Math.cos(a * 0.1f) * 0.0025f + now.windZ * WATER_WIND * shelter;
+                vx[i] += (targetX - vx[i]) * WATER_GLIDE;
+                vz[i] += (targetZ - vz[i]) * WATER_GLIDE;
+                // Gira devagar, mais quando desliza rápido; cada uma para um lado (o vy guarda o lado)
+                float sliding = (float) Math.sqrt(vx[i] * vx[i] + vz[i] * vz[i]);
+                roll[i] += (WATER_SPIN + sliding * WATER_SPIN_PER_BLOCK) * vy[i];
                 floatOnWater(level, i, a);
                 size[i] = baseSize[i] * k.scaleAt(age[i], life[i]);
                 return isNear(now, i);
@@ -968,8 +974,16 @@ final class NatureParticles {
         freeCell[i] = Long.MIN_VALUE;
     }
 
+    // Na água: o vento leva 10% (no ar leva tudo), quem nada perto empurra pela metade,
+    // e a velocidade muda 5% por tick (uns 2 s para parar). Gira uma volta a cada 45 s, mais quando desliza.
+    private static final float WATER_WIND = 0.1f, WATER_PUSH = 0.5f, WATER_GLIDE = 0.05f;
+    private static final float WATER_SPIN = TWO_PI / 900, WATER_SPIN_PER_BLOCK = 3;
+
     private void toFloating(int i, float surface) {
         kind[i] = (byte) Kind.FLOATING.ordinal();
+        vx[i] *= 0.3f;                              // a água segura: sobra só um pouco do embalo da queda
+        vz[i] *= 0.3f;
+        vy[i] = random.nextBoolean() ? 1 : -1;      // para que lado gira (na água o vy não é usado)
         extra[i] = surface;
         y[i] = oy[i] = surface;
         age[i] = Kind.FLOATING.fadeIn;              // já estava grande, não encolhe ao cair na água
@@ -984,9 +998,11 @@ final class NatureParticles {
         double nx = x[i] + vx[i], nz = z[i] + vz[i];
         if (!isWaterAt(level, nx, surface - 0.1, z[i])) {
             nx = x[i];
+            vx[i] = 0;                              // encostou na margem
         }
         if (!isWaterAt(level, nx, surface - 0.1, nz)) {
             nz = z[i];
+            vz[i] = 0;
         }
         x[i] = nx;
         z[i] = nz;

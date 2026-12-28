@@ -27,7 +27,8 @@
 	},
 	"mixins": [
 		"ruralfestival.mixins.json",
-		"ruralfestival.leaves.mixins.json"
+		"ruralfestival.leaves.mixins.json",
+		"ruralfestival.sway.mixins.json"
 	],
 	"depends": {
 		"fabricloader": ">=0.18.6",

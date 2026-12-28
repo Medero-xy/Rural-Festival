@@ -1,6 +1,7 @@
 package com.medero.rural.festival.client.sky;
 
 import com.medero.rural.festival.RuralFestival;
+import com.medero.rural.festival.client.ambiente.FoliageSway;
 import com.medero.rural.festival.client.ambiente.Ambiente;
 import com.medero.rural.festival.client.ambiente.Footprints;
 import com.medero.rural.festival.client.ambiente.Movers;
@@ -169,6 +170,7 @@ public final class WeatherEffects {
             Movers.clear();
         }
         fillConditions(client, level, camera, particles);
+        FoliageSway.tick(NOW.windX * 20, NOW.windZ * 20);
         // Quem anda por perto (jogador, mobs e barcos): chuta folhas, deixa pegadas, empurra o que boia
         if (naturalParticles) {
             Movers.scan(client);

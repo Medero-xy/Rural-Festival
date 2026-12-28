@@ -17,13 +17,14 @@ import java.util.Locale;
  */
 public final class AmbienteScreen extends Screen {
 
-    private static final int BUTTON_WIDTH = 150, BUTTON_HEIGHT = 20, GAP = 10, ROW = 24;
+    // Bem junto, para caber tudo até na menor tela do jogo (240 de altura)
+    private static final int BUTTON_WIDTH = 150, BUTTON_HEIGHT = 20, GAP = 10, ROW = 22, SECTION = 14;
     private static final int WHITE = 0xFFFFFFFF, GRAY = 0xFFA0A0A0, YELLOW = 0xFFFFD25A;
     private static final String KEY = "ruralfestival.ambiente.";
 
     private final Screen parent;
     private int left, right, natureLabelY, interactionLabelY;
-    private Button presetButton, qualityButton, leavesButton, flakesButton, rainButton, cloudsButton;
+    private Button presetButton, qualityButton, leavesButton, flakesButton, rainButton, cloudsButton, swayButton;
     private Button groundLeavesButton, footprintsButton, mobsButton, waterButton;
 
     public AmbienteScreen(Screen parent) {
@@ -36,7 +37,7 @@ public final class AmbienteScreen extends Screen {
         left = this.width / 2 - BUTTON_WIDTH - GAP / 2;
         right = this.width / 2 + GAP / 2;
 
-        int y = 40;
+        int y = 32;
         presetButton = button(left, y, "preset", b -> {
             config().apply(config().preset.next());
             changed();
@@ -47,8 +48,8 @@ public final class AmbienteScreen extends Screen {
             changed();
         });
 
-        y += ROW + 18;
-        natureLabelY = y - 12;
+        y += ROW + SECTION;
+        natureLabelY = y - 11;
         leavesButton = button(left, y, "falling_leaves", b -> {
             config().fallingLeaves = !config().fallingLeaves;
             config().changed();
@@ -66,9 +67,15 @@ public final class AmbienteScreen extends Screen {
             changed();
         });
         cloudsButton = button(right, y, "clouds", b -> nextClouds());
+        y += ROW;
+        swayButton = button(left, y, "foliage_sway", b -> {
+            config().foliageSway = !config().foliageSway;
+            config().changed();
+            changed();
+        });
 
-        y += ROW + 18;
-        interactionLabelY = y - 12;
+        y += ROW + SECTION;
+        interactionLabelY = y - 11;
         groundLeavesButton = button(left, y, "ground_leaves", b -> {
             config().groundLeaves = !config().groundLeaves;
             config().changed();
@@ -91,7 +98,7 @@ public final class AmbienteScreen extends Screen {
             changed();
         });
 
-        int bottom = this.height - 28;
+        int bottom = this.height - 26;
         this.addRenderableWidget(Button.builder(Component.translatable(KEY + "reset"), b -> {
             config().apply(AmbienteConfig.Preset.HIGH);
             changed();
@@ -131,6 +138,7 @@ public final class AmbienteScreen extends Screen {
         footprintsButton.setMessage(option("footprints", onOff(config.footprints)));
         mobsButton.setMessage(option("mobs_interact", onOff(config.mobsInteract)));
         waterButton.setMessage(option("water_ripples", onOff(config.waterRipples)));
+        swayButton.setMessage(option("foliage_sway", onOff(config.foliageSway)));
     }
 
     // A opção "Nuvens" do Minecraft: as nuvens do mod seguem ela
@@ -164,11 +172,11 @@ public final class AmbienteScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         super.extractRenderState(graphics);
-        graphics.centeredText(this.font, this.title, this.width / 2, 15, WHITE);
+        graphics.centeredText(this.font, this.title, this.width / 2, 12, WHITE);
         graphics.text(this.font, Component.translatable(KEY + "section.nature"), left, natureLabelY, GRAY);
         graphics.text(this.font, Component.translatable(KEY + "section.interaction"), left, interactionLabelY, GRAY);
         if (Ambiente.shaderPackActive()) {
-            graphics.centeredText(this.font, Component.translatable(KEY + "shader_pack"), this.width / 2, this.height - 46, YELLOW);
+            graphics.centeredText(this.font, Component.translatable(KEY + "shader_pack"), this.width / 2, this.height - 38, YELLOW);
         }
     }
 

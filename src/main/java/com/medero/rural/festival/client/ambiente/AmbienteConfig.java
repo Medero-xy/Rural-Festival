@@ -67,6 +67,9 @@ public final class AmbienteConfig {
     // Fase 1b
     public boolean waterRipples = true;   // rastro e ondinhas na água
 
+    // Fase 3
+    public boolean foliageSway = true;    // folhas, grama e flores balançando em pixel (no shader de blocos)
+
     /** Põe tudo como a predefinição manda. */
     public void apply(Preset chosen) {
         preset = chosen;
@@ -75,16 +78,19 @@ public final class AmbienteConfig {
                 set(Quality.LOW, true, true, false);
                 interaction(true, true, false);
                 waterRipples = false;
+                foliageSway = false;
             }
             case MEDIUM -> {
                 set(Quality.MEDIUM, true, true, true);
                 interaction(true, true, true);
                 waterRipples = true;
+                foliageSway = true;
             }
             case HIGH -> {
                 set(Quality.HIGH, true, true, true);
                 interaction(true, true, true);
                 waterRipples = true;
+                foliageSway = true;
             }
             case CUSTOM -> {
             }
@@ -128,7 +134,8 @@ public final class AmbienteConfig {
                 && groundLeaves == other.groundLeaves
                 && footprints == other.footprints
                 && mobsInteract == other.mobsInteract
-                && waterRipples == other.waterRipples;
+                && waterRipples == other.waterRipples
+                && foliageSway == other.foliageSway;
     }
 
     // ------------------ ARQUIVO ------------------
@@ -161,6 +168,7 @@ public final class AmbienteConfig {
         config.footprints = bool(values, "footprints", config.footprints);
         config.mobsInteract = bool(values, "mobs_interact", config.mobsInteract);
         config.waterRipples = bool(values, "water_ripples", config.waterRipples);
+        config.foliageSway = bool(values, "foliage_sway", config.foliageSway);
         config.changed();
         return config;
     }
@@ -182,6 +190,7 @@ public final class AmbienteConfig {
                 writer.write("footprints=" + footprints + "\n");
                 writer.write("mobs_interact=" + mobsInteract + "\n");
                 writer.write("water_ripples=" + waterRipples + "\n");
+                writer.write("foliage_sway=" + foliageSway + "\n");
             }
             Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {

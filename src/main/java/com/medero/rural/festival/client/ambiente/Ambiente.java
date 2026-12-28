@@ -93,6 +93,10 @@ public final class Ambiente {
         return config.mobsInteract;
     }
 
+    public static boolean foliageSway() {
+        return config.foliageSway;
+    }
+
     public static boolean waterRipples() {
         return config.waterRipples;
     }
